@@ -180,6 +180,16 @@ describe('dense reminders (schema version 23)', () => {
     expect(candidateFrom({ ...row!, last_sent_at: null }).lastSentAt).toBeNull();
   });
 
+  it('reads a row from a database below version 23, with the defaults', async () => {
+    await device(alice, 'a');
+    const [row] = await rawCandidates();
+    const { dense, goal_progress, last_sent_at, ...old } = row!.row;
+    const candidate = candidateFrom(candidateRowSchema.parse(old));
+    expect(candidate.dense).toBe(false);
+    expect(candidate.goalProgress).toEqual({ newWords: 0, reviews: 0, practice: 0, newGoal: 10, reviewGoal: 30, practiceGoal: 20 });
+    expect(candidate.lastSentAt).toBeNull();
+  });
+
   it('falls back to the chosen goals, then the suggested ones, when today has no row', async () => {
     await device(bob, 'b');
     await db.admin(`insert into public.user_settings (user_id, study_goal_reviews) values ($1, 50) on conflict (user_id) do update set study_goal_reviews = 50`, [bob]);

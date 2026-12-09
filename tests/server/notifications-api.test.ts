@@ -43,7 +43,8 @@ describe('an account’s reminders', () => {
     expect(await view(alice)).toMatchObject({
       available: true,
       publicKey: VAPID.VAPID_PUBLIC_KEY,
-      settings: { streak: true, league: true, reminder: true, social: true, reminderAt: '19:00', quietFrom: '23:00', quietUntil: '07:00' },
+      dense: true,
+      settings: { streak: true, league: true, reminder: true, social: true, reminderAt: '19:00', quietFrom: '23:00', quietUntil: '07:00', dense: false },
       devices: [],
     });
   });

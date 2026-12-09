@@ -10,6 +10,7 @@
  */
 import webPush from 'web-push';
 import { z } from 'zod';
+import { SUGGESTED_STUDY_GOALS } from '../shared/study-goals.js';
 import type { NotificationSettings, NotificationsResponse } from '../shared/api.js';
 import { leagueWeekOf } from '../shared/gamification/league.js';
 import { decide, type Candidate, type LeagueMember, type Reminder, type Social } from '../shared/notifications.js';
@@ -86,16 +87,26 @@ export const candidateRowSchema = z.object({
   state: z.record(z.string(), z.string()).nullable(),
   league_result: z.record(z.string(), z.unknown()).nullable(),
   golden_hour: z.boolean(),
-  dense: z.boolean(),
-  goal_progress: z.object({
+  // Versions 23 and later; a database below that returns none of these three.
+  dense: z.boolean().default(false),
+  goal_progress: z
+    .object({
     new_words: z.coerce.number().int(),
     reviews: z.coerce.number().int(),
     practice: z.coerce.number().int(),
     new_goal: z.coerce.number().int(),
     review_goal: z.coerce.number().int(),
     practice_goal: z.coerce.number().int(),
-  }),
-  last_sent_at: z.string().nullable(),
+  })
+    .default({
+      new_words: 0,
+      reviews: 0,
+      practice: 0,
+      new_goal: SUGGESTED_STUDY_GOALS.newWords,
+      review_goal: SUGGESTED_STUDY_GOALS.reviews,
+      practice_goal: SUGGESTED_STUDY_GOALS.practice,
+    }),
+  last_sent_at: z.string().nullable().default(null),
 });
 
 export const leagueRowSchema = z.object({
@@ -334,8 +345,8 @@ export class NotificationService {
     const current = (await this.need(database.notificationSettings).call(database)) ?? DEFAULTS;
     const next = { ...current, ...settings };
     // Before schema version 23 there is no dense column: the choice is not passed on.
-    if (!this.options.denseAvailable) delete (next as Partial<NotificationSettings>).dense;
-    await this.need(database.saveNotificationSettings).call(database, next);
+    const { dense, ...withoutDense } = next;
+    await this.need(database.saveNotificationSettings).call(database, this.options.denseAvailable ? next : (withoutDense as NotificationSettings));
     return this.view();
   }
 
