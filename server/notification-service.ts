@@ -60,8 +60,11 @@ export function createWebPushSender(vapid: VapidKeys): PushSender {
 }
 
 /** What a reminder carries to the device: what to show and where a tap goes. */
+export const reminderTag = (key: string) =>
+  key.startsWith('streak_') ? 'streak' : key.startsWith('goal_') ? 'goal' : key.split(':')[0];
+
 export const reminderPayload = (reminder: Pick<Reminder, 'title' | 'body' | 'url' | 'key'>) =>
-  JSON.stringify({ title: reminder.title, body: reminder.body, url: reminder.url, tag: reminder.key.split(':')[0] });
+  JSON.stringify({ title: reminder.title, body: reminder.body, url: reminder.url, tag: reminderTag(reminder.key) });
 
 // ---- The timer's run ----
 

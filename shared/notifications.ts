@@ -256,7 +256,9 @@ export function decide(candidates: readonly Candidate[], league: readonly League
       }
     }
     if (person.dense && person.kinds.reminder && person.due > 0) {
-      const since = (at - minutes(person.quietUntil) + 1440) % 1440;
+      // With quiet hours off there is no morning edge: the window starts at 07:00.
+      const morning = person.quietFrom === person.quietUntil ? minutes('07:00') : minutes(person.quietUntil);
+      const since = (at - morning + 1440) % 1440;
       if (since < REMINDER_WINDOW_MINUTES) {
         want(
           'dense_morning',
@@ -371,7 +373,10 @@ export function decide(candidates: readonly Candidate[], league: readonly League
     // Quiet hours, the gap and the daily limit decide whether anything may go now; then the first by priority.
     const gapped = person.lastSentAt !== null && now.getTime() - new Date(person.lastSentAt).getTime() < MIN_GAP_MINUTES * 60_000;
     const limit = person.dense ? DAILY_LIMIT_DENSE : DAILY_LIMIT_NORMAL;
-    const rank = (key: string) => PRIORITY.findIndex((prefix) => key.startsWith(prefix));
+    const rank = (key: string) => {
+      const found = PRIORITY.findIndex((prefix) => key.startsWith(prefix));
+      return found === -1 ? PRIORITY.length : found;
+    };
     const open = !isQuiet(person.time, person.quietFrom, person.quietUntil) && !gapped && person.sent.length < limit;
     const chosen = open ? [...wanted].sort((a, b) => rank(a.key) - rank(b.key))[0] : undefined;
     const going = chosen === undefined ? [] : [chosen];

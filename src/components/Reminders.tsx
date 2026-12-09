@@ -238,27 +238,28 @@ export function ReminderSettings() {
             </p>
           )}
 
-          <fieldset className="flex flex-col gap-3" disabled={locked}>
-            {data.dense && (
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-[var(--color-accent)]"
-                  checked={denseOn}
-                  onChange={(event) => void setDense(event.target.checked)}
-                />
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-medium text-ink">{pick(language, 'Frequent reminders', 'Nhắc học dày đặc')}</span>
-                  <span className={HELP}>
-                    {pick(
-                      language,
-                      'Up to 15 a day, at least 45 minutes apart: goals, streak, words due, league, friends. Off: at most 2 a day.',
-                      'Tối đa 15 thông báo/ngày, cách nhau ít nhất 45 phút: mục tiêu, chuỗi, từ cần ôn, hạng đấu, bạn bè. Tắt: tối đa 2 thông báo/ngày.',
-                    )}
-                  </span>
+          {/* Outside the fieldset so keyboard focus stays on it while its own save is pending (setDense ignores clicks then). */}
+          {data.dense && (
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                checked={denseOn}
+                onChange={(event) => void setDense(event.target.checked)}
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium text-ink">{pick(language, 'Frequent reminders', 'Nhắc học dày đặc')}</span>
+                <span className={HELP}>
+                  {pick(
+                    language,
+                    'Up to 15 a day, at least 45 minutes apart: goals, streak, words due, league, friends. Off: at most 2 a day.',
+                    'Tối đa 15 thông báo/ngày, cách nhau ít nhất 45 phút: mục tiêu, chuỗi, từ cần ôn, hạng đấu, bạn bè. Tắt: tối đa 2 thông báo/ngày.',
+                  )}
                 </span>
-              </label>
-            )}
+              </span>
+            </label>
+          )}
+          <fieldset className="flex flex-col gap-3" disabled={locked}>
             {KINDS.map((kind) => {
               const [name, detail] = language === 'en' ? kind.en : kind.vi;
               // Still clickable, so the choice can be made ahead; dimmed because it does nothing yet.

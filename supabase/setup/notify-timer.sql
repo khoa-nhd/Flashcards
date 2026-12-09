@@ -4,7 +4,8 @@
 -- và mỗi đêm dọn dẹp bảng phản hồi của pg_net và lịch sử pg_cron cũ.
 --
 -- Các bước (làm một lần, trên Supabase Dashboard):
---   1. Chạy migration supabase/migrations/20261209090000_dense_notifications.sql trong SQL Editor trước.
+--   Làm ngay khi code mới được deploy: workflow GitHub không còn chạy theo lịch, nên không có bộ hẹn giờ này thì không có nhắc nào được gửi.
+--   1. Nên chạy migration supabase/migrations/20261209090000_dense_notifications.sql trong SQL Editor trước (khuyến nghị, không bắt buộc: bộ hẹn giờ vẫn chạy được trên v22 ở chế độ thường).
 --   2. Database → Extensions: bật pg_cron và pg_net.
 --   3. Thêm 3 secret trong Vault, đúng tên sau (gõ chính xác, phân biệt chữ thường):
 --        notify_app_url       địa chỉ Production của app, ví dụ https://<app>.vercel.app (không có dấu / ở cuối)

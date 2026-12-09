@@ -298,6 +298,13 @@ describe('dense_morning', () => {
     expect(keys(at('07:05', { dense: true, kinds: only, due: 0 }))).toEqual([]);
     expect(keys(at('10:00', { dense: true, kinds: only, due: 5 }))).not.toContain('dense_morning');
   });
+
+  it('starts at 07:00 when quiet hours are off, not at midnight', () => {
+    const only = { streak: false, league: false, reminder: true, social: false };
+    const off = { dense: true, kinds: only, due: 5, quietFrom: '00:00', quietUntil: '00:00' };
+    expect(keys(at('00:30', off))).not.toContain('dense_morning');
+    expect(keys(at('07:10', off))).toEqual(['dense_morning']);
+  });
 });
 
 describe('switches still gate', () => {

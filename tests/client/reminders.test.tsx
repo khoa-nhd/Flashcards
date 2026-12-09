@@ -80,6 +80,9 @@ describe("the frequent reminders switch", () => {
     fireEvent.click(dense);
     expect(api.saveNotifications).toHaveBeenCalledTimes(1);
     expect(dense.checked).toBe(true);
+    // Its own save is pending: the checkbox stays focusable, the other switches are locked.
+    expect(dense.matches(':disabled')).toBe(false);
+    expect((screen.getAllByRole('checkbox').filter((box) => box !== dense)[0] as HTMLInputElement).matches(':disabled')).toBe(true);
     pending.resolve({ ...view, settings: { ...view.settings, dense: true } });
     await waitFor(() => expect((dense as HTMLInputElement).disabled).toBe(false));
     expect(dense.checked).toBe(true);
