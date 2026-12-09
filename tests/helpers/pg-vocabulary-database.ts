@@ -732,21 +732,22 @@ export function createPgVocabularyDatabase(
     async notificationSettings() {
       const rows = await run((session) =>
         session.query<Row>(
-          `select streak, league, reminder, social, reminder_at::text, quiet_from::text, quiet_until::text from public.notification_settings`,
+          `select streak, league, reminder, social, reminder_at::text, quiet_from::text, quiet_until::text, dense from public.notification_settings`,
         ),
       );
       return rows[0] === undefined ? null : notificationSettingsFromRow(rows[0]);
     },
 
     async saveNotificationSettings(settings) {
-      const row = notificationSettingsToRow(settings);
+      const row = notificationSettingsToRow(settings, { dense: true });
       await run((session) =>
         session.query(
-          `insert into public.notification_settings (streak, league, reminder, social, reminder_at, quiet_from, quiet_until)
-           values ($1, $2, $3, $4, $5::time, $6::time, $7::time)
+          `insert into public.notification_settings (streak, league, reminder, social, reminder_at, quiet_from, quiet_until, dense)
+           values ($1, $2, $3, $4, $5::time, $6::time, $7::time, $8)
            on conflict (user_id) do update set streak = excluded.streak, league = excluded.league, reminder = excluded.reminder,
-             social = excluded.social, reminder_at = excluded.reminder_at, quiet_from = excluded.quiet_from, quiet_until = excluded.quiet_until`,
-          [row.streak, row.league, row.reminder, row.social, row.reminder_at, row.quiet_from, row.quiet_until],
+             social = excluded.social, reminder_at = excluded.reminder_at, quiet_from = excluded.quiet_from, quiet_until = excluded.quiet_until,
+             dense = excluded.dense`,
+          [row.streak, row.league, row.reminder, row.social, row.reminder_at, row.quiet_from, row.quiet_until, row.dense],
         ),
       );
     },

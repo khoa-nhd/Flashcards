@@ -313,6 +313,7 @@ export function createSupabaseAccounts(options: SupabaseAccountsOptions): Accoun
         sender: pushSender,
         publicKey: options.vapid?.publicKey ?? null,
         available: repository.capabilities.notifications,
+        denseAvailable: repository.capabilities.denseNotifications,
       });
       return {
         pvp,

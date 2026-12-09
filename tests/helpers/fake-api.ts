@@ -750,7 +750,8 @@ export function createFakeApi({
       available: false,
       reason: 'Reminders are not set up on the server yet (VAPID keys).',
       publicKey: null,
-      settings: { streak: true, league: true, reminder: true, social: true, reminderAt: '19:00', quietFrom: '23:00', quietUntil: '07:00' },
+      settings: { streak: true, league: true, reminder: true, social: true, reminderAt: '19:00', quietFrom: '23:00', quietUntil: '07:00', dense: false },
+      dense: false,
       devices: [],
     })),
     saveNotifications: vi.fn<AppApi['saveNotifications']>(async () => {

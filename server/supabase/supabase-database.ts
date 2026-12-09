@@ -216,16 +216,19 @@ export const notificationSettingsRowSchema = z.object({
   reminder_at: z.string(),
   quiet_from: z.string(),
   quiet_until: z.string(),
+  // Version 23 and later.
+  dense: z.boolean().optional(),
 });
 
 export function notificationSettingsFromRow(row: unknown): NotificationSettings {
   const parsed = notificationSettingsRowSchema.safeParse(row);
   if (!parsed.success) throw new DatabaseError('unavailable', 'The database returned reminder settings in an unexpected shape.');
-  const { reminder_at, quiet_from, quiet_until, ...kinds } = parsed.data;
-  return { ...kinds, reminderAt: reminder_at.slice(0, 5), quietFrom: quiet_from.slice(0, 5), quietUntil: quiet_until.slice(0, 5) };
+  const { reminder_at, quiet_from, quiet_until, dense, ...kinds } = parsed.data;
+  return { ...kinds, dense: dense ?? false, reminderAt: reminder_at.slice(0, 5), quietFrom: quiet_from.slice(0, 5), quietUntil: quiet_until.slice(0, 5) };
 }
 
-export function notificationSettingsToRow(settings: NotificationSettings) {
+/** The row to save; the `dense` column exists only from schema version 23. */
+export function notificationSettingsToRow(settings: NotificationSettings, { dense }: { dense: boolean }) {
   return {
     streak: settings.streak,
     league: settings.league,
@@ -234,6 +237,7 @@ export function notificationSettingsToRow(settings: NotificationSettings) {
     reminder_at: settings.reminderAt,
     quiet_from: settings.quietFrom,
     quiet_until: settings.quietUntil,
+    ...(dense ? { dense: settings.dense } : {}),
   };
 }
 
@@ -385,13 +389,13 @@ export type ReviewWriteRow = z.infer<typeof reviewWriteResultSchema>;
  * The newest migration this server knows how to use. A database that is
  * behind still serves everything its own version supports.
  */
-export const LATEST_SCHEMA_VERSION = 22;
+export const LATEST_SCHEMA_VERSION = 23;
 
 /**
  * The newest migration Settings asks the owner to run. Every screen its
  * version adds already exists, so it follows LATEST_SCHEMA_VERSION.
  */
-export const RECOMMENDED_SCHEMA_VERSION = 22;
+export const RECOMMENDED_SCHEMA_VERSION = 23;
 
 /** One row of the review history. Columns newer than the database's schema version are simply absent. */
 export const reviewLogRowSchema = z.object({
@@ -1854,7 +1858,7 @@ export function createSupabaseDatabase(
       if (schemaVersion < 20) throw new DatabaseError('schema_missing', 'Reminders need the latest database update (version 20).');
       const { data, error, status } = await client
         .from('notification_settings')
-        .select('streak, league, reminder, social, reminder_at, quiet_from, quiet_until')
+        .select(schemaVersion >= 23 ? 'streak, league, reminder, social, reminder_at, quiet_from, quiet_until, dense' : 'streak, league, reminder, social, reminder_at, quiet_from, quiet_until')
         .maybeSingle();
       if (error) throw toDatabaseError(error, status);
       return data === null ? null : notificationSettingsFromRow(data);
@@ -1862,7 +1866,7 @@ export function createSupabaseDatabase(
 
     async saveNotificationSettings(settings) {
       if (schemaVersion < 20) throw new DatabaseError('schema_missing', 'Reminders need the latest database update (version 20).');
-      const { error, status } = await client.from('notification_settings').upsert(notificationSettingsToRow(settings), { onConflict: 'user_id' });
+      const { error, status } = await client.from('notification_settings').upsert(notificationSettingsToRow(settings, { dense: schemaVersion >= 23 }), { onConflict: 'user_id' });
       if (error) throw toDatabaseError(error, status);
     },
 

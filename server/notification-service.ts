@@ -12,7 +12,6 @@ import webPush from 'web-push';
 import { z } from 'zod';
 import type { NotificationSettings, NotificationsResponse } from '../shared/api.js';
 import { leagueWeekOf } from '../shared/gamification/league.js';
-import { SUGGESTED_STUDY_GOALS } from '../shared/study-goals.js';
 import { decide, type Candidate, type LeagueMember, type Reminder, type Social } from '../shared/notifications.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './supabase/database.types.js';
@@ -87,6 +86,16 @@ export const candidateRowSchema = z.object({
   state: z.record(z.string(), z.string()).nullable(),
   league_result: z.record(z.string(), z.unknown()).nullable(),
   golden_hour: z.boolean(),
+  dense: z.boolean(),
+  goal_progress: z.object({
+    new_words: z.coerce.number().int(),
+    reviews: z.coerce.number().int(),
+    practice: z.coerce.number().int(),
+    new_goal: z.coerce.number().int(),
+    review_goal: z.coerce.number().int(),
+    practice_goal: z.coerce.number().int(),
+  }),
+  last_sent_at: z.string().nullable(),
 });
 
 export const leagueRowSchema = z.object({
@@ -176,17 +185,16 @@ export function candidateFrom(row: z.infer<typeof candidateRowSchema>): Candidat
         ? null
         : { id: result.id, tier: Number(result.tier ?? 1), rank: Number(result.rank ?? 0), outcome: String(result.outcome ?? 'stay') },
     goldenHourOn: row.golden_hour,
-    // Placeholders: the next task reads dense, goal_progress and last_sent_at from the row.
-    dense: false,
+    dense: row.dense,
     goalProgress: {
-      newWords: 0,
-      reviews: 0,
-      practice: 0,
-      newGoal: SUGGESTED_STUDY_GOALS.newWords,
-      reviewGoal: SUGGESTED_STUDY_GOALS.reviews,
-      practiceGoal: SUGGESTED_STUDY_GOALS.practice,
+      newWords: row.goal_progress.new_words,
+      reviews: row.goal_progress.reviews,
+      practice: row.goal_progress.practice,
+      newGoal: row.goal_progress.new_goal,
+      reviewGoal: row.goal_progress.review_goal,
+      practiceGoal: row.goal_progress.practice_goal,
     },
-    lastSentAt: null,
+    lastSentAt: row.last_sent_at === null ? null : new Date(row.last_sent_at).toISOString(),
   };
 }
 
@@ -200,25 +208,7 @@ export interface RunSummary {
 /** One run of the timer: decide, claim, send, forget gone devices. */
 export async function runReminders(db: NotifyDatabase, sender: PushSender, now: Date): Promise<RunSummary> {
   const week = leagueWeekOf(now);
-  console.log(`[Reminders] Starting run at ${now.toISOString()}, week ${week}`);
-  
   const [candidates, league, social] = await Promise.all([db.candidates(now), db.league(week), db.social(week)]);
-  console.log(`[Reminders] Found ${candidates.length} candidates, ${league.length} league members, ${social.length} social entries`);
-  
-  // Log each candidate's state for debugging
-  for (const candidate of candidates) {
-    console.log(`[Reminders] Candidate ${candidate.user_id}:`, {
-      time_zone: candidate.time_zone,
-      local_time: candidate.local_time,
-      streak: candidate.streak,
-      reminder: candidate.reminder,
-      met_today: candidate.met_today,
-      streak_alive: candidate.streak_alive,
-      due: candidate.due,
-      sent: candidate.sent,
-    });
-  }
-  
   const members: LeagueMember[] = league.map((row) => ({
     group: row.group_id,
     tier: row.tier,
@@ -233,46 +223,26 @@ export async function runReminders(db: NotifyDatabase, sender: PushSender, now: 
       : { kind: 'challenge', user: row.user_id, other: row.other_id, nickname: row.other_nickname, id: row.ref ?? row.other_id },
   );
   const decision = decide(candidates.map(candidateFrom), members, links, now);
-  
-  console.log(`[Reminders] Decision: ${decision.sends.length} sends, ${decision.state.length} state updates`);
-  for (const send of decision.sends) {
-    console.log(`[Reminders] Sending to ${send.user}: ${send.key} - ${send.title}`);
-  }
-  
   const reminders = new Map(decision.sends.map((send) => [`${send.user}|${send.day}|${send.key}`, send]));
   // Claimed first: a reminder another run already claimed comes back with no device, and is not sent again.
   const claimed = await db.claim(
     decision.sends.map(({ user, day, key }) => ({ user, day, key })),
     decision.state,
   );
-  
-  console.log(`[Reminders] Claimed ${claimed.length} devices`);
-  
   let sent = 0;
   let failed = 0;
   const gone: string[] = [];
   for (const row of claimed) {
     const reminder = reminders.get(`${row.user_id}|${row.day}|${row.key}`);
     if (reminder === undefined) continue;
-    console.log(`[Reminders] Sending push to ${row.endpoint.substring(0, 50)}...`);
     const outcome = await sender.send({ endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth }, reminderPayload(reminder));
-    if (outcome === 'ok') {
-      sent += 1;
-      console.log(`[Reminders] ✓ Sent successfully`);
-    }
-    else if (outcome === 'gone') {
-      gone.push(row.endpoint);
-      console.log(`[Reminders] ✗ Device gone`);
-    }
-    else {
-      failed += 1;
-      console.log(`[Reminders] ✗ Send failed`);
-    }
+    if (outcome === 'ok') sent += 1;
+    else if (outcome === 'gone') gone.push(row.endpoint);
+    else failed += 1;
   }
   if (gone.length > 0) await db.gone(gone);
-  
   const summary = { people: candidates.length, sent, gone: gone.length, failed };
-  console.log(`[Reminders] Run complete:`, summary);
+  console.log(`[Reminders] people=${summary.people} sent=${summary.sent} gone=${summary.gone} failed=${summary.failed}`);
   return summary;
 }
 
@@ -310,6 +280,8 @@ export interface NotificationServiceOptions {
   publicKey: string | null;
   /** The database keeps reminders (schema version 20). */
   available: boolean;
+  /** The database keeps dense reminders (schema version 23). */
+  denseAvailable: boolean;
 }
 
 const DEFAULTS: NotificationSettings = {
@@ -320,6 +292,7 @@ const DEFAULTS: NotificationSettings = {
   reminderAt: '19:00',
   quietFrom: '23:00',
   quietUntil: '07:00',
+  dense: false,
 };
 
 export class NotificationService {
@@ -340,7 +313,7 @@ export class NotificationService {
 
   async view(): Promise<NotificationsResponse> {
     const reason = this.unavailable();
-    if (reason !== null) return { available: false, reason, publicKey: null, settings: DEFAULTS, devices: [] };
+    if (reason !== null) return { available: false, reason, publicKey: null, settings: DEFAULTS, dense: false, devices: [] };
     const { database } = this.options;
     const [settings, devices] = await Promise.all([
       this.need(database.notificationSettings).call(database),
@@ -350,7 +323,8 @@ export class NotificationService {
       available: true,
       reason: null,
       publicKey: this.options.publicKey,
-      settings: settings ?? DEFAULTS,
+      settings: { ...(settings ?? DEFAULTS), dense: this.options.denseAvailable && (settings?.dense ?? false) },
+      dense: this.options.denseAvailable,
       devices: devices.map((device) => device.endpoint),
     };
   }
@@ -358,7 +332,10 @@ export class NotificationService {
   async save(settings: Partial<NotificationSettings>): Promise<NotificationsResponse> {
     const { database } = this.options;
     const current = (await this.need(database.notificationSettings).call(database)) ?? DEFAULTS;
-    await this.need(database.saveNotificationSettings).call(database, { ...current, ...settings });
+    const next = { ...current, ...settings };
+    // Before schema version 23 there is no dense column: the choice is not passed on.
+    if (!this.options.denseAvailable) delete (next as Partial<NotificationSettings>).dense;
+    await this.need(database.saveNotificationSettings).call(database, next);
     return this.view();
   }
 

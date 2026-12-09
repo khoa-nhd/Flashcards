@@ -202,6 +202,7 @@ export function buildApp(env: Record<string, string | undefined> = process.env):
     sender: createWebPushSender(keys),
     publicKey: keys.publicKey,
     available: true,
+    denseAvailable: true,
   });
   // The sample data has no account either, so its chests are kept in memory, with a starting purse.
   const gacha = new GachaService({

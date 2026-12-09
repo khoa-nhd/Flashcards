@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  candidateFrom,
   candidateRowSchema,
   claimRowSchema,
   leagueRowSchema,
@@ -164,6 +165,21 @@ describe('dense reminders (schema version 23)', () => {
     expect(b.last_sent_at).toBeNull();
   });
 
+  it('arrives in the candidate as camelCase progress and an ISO last send', async () => {
+    await device(alice, 'a');
+    await db.admin(`insert into public.notification_settings (user_id, dense) values ($1, true)`, [alice]);
+    await db.admin(
+      `insert into public.notifications_sent (user_id, day, key, sent_at) values ($1, (now() at time zone 'UTC')::date, 'k', now() - interval '10 minutes')`,
+      [alice],
+    );
+    const [row] = await notifyDatabase().candidates(new Date());
+    const candidate = candidateFrom(row!);
+    expect(candidate.dense).toBe(true);
+    expect(candidate.goalProgress).toEqual({ newWords: 0, reviews: 0, practice: 0, newGoal: 10, reviewGoal: 30, practiceGoal: 20 });
+    expect(candidate.lastSentAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+    expect(candidateFrom({ ...row!, last_sent_at: null }).lastSentAt).toBeNull();
+  });
+
   it('falls back to the chosen goals, then the suggested ones, when today has no row', async () => {
     await device(bob, 'b');
     await db.admin(`insert into public.user_settings (user_id, study_goal_reviews) values ($1, 50) on conflict (user_id) do update set study_goal_reviews = 50`, [bob]);
@@ -199,6 +215,8 @@ describe('a timer run', () => {
         return 'ok';
       },
     };
+    // Dense mode: this run sends one reminder per person under the dense rules.
+    await db.admin(`insert into public.notification_settings (user_id, dense) values ($1, true)`, [alice]);
     // Alice studied yesterday, so her streak is alive; it is 20:05 in her zone (UTC).
     await db.admin(
       `insert into public.study_days (user_id, day, new_goal, review_goal, practice_goal, met) values ($1, current_date - 1, 0, 0, 0, true)`,
@@ -208,7 +226,7 @@ describe('a timer run', () => {
     at.setUTCHours(20, 5, 0, 0);
     const first = await runReminders(notifyDatabase(), sender, at);
     expect(first).toMatchObject({ people: 1, sent: 1, gone: 1 });
-    expect(sent).toEqual(['https://push.example/a Giữ chuỗi ngày nhé']);
+    expect(sent).toEqual(['https://push.example/a Chuỗi ngày đang chờ bạn']);
     // A second run in the same quarter hour sends nothing again.
     expect(await runReminders(notifyDatabase(), sender, at)).toMatchObject({ sent: 0 });
     expect(await db.admin('select endpoint from public.push_subscriptions')).toEqual([{ endpoint: 'https://push.example/a' }]);

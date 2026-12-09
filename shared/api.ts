@@ -156,6 +156,8 @@ export const capabilitiesSchema = z.object({
   notifications: z.boolean().default(false),
   /** PvP word duels (schema version 21). */
   pvp: z.boolean().default(false),
+  /** Dense reminders: goal progress and the 45-minute gap (schema version 23). */
+  denseNotifications: z.boolean().default(false),
 });
 
 /** A store that supports none of the optional features: the starting point for one that supports some. */
@@ -177,6 +179,7 @@ export const NO_CAPABILITIES: z.infer<typeof capabilitiesSchema> = {
   economy: false,
   notifications: false,
   pvp: false,
+  denseNotifications: false,
 };
 
 /**
@@ -1345,6 +1348,8 @@ export const notificationSettingsSchema = z.object({
   reminderAt: clockSchema,
   quietFrom: clockSchema,
   quietUntil: clockSchema,
+  /** Several reminders a day, each about the day's goals (schema version 23). */
+  dense: z.boolean(),
 });
 
 export const notificationsResponseSchema = z.object({
@@ -1353,6 +1358,8 @@ export const notificationsResponseSchema = z.object({
   /** The server's VAPID public key, for the browser to subscribe with. */
   publicKey: z.string().nullable(),
   settings: notificationSettingsSchema,
+  /** The server supports dense reminders (schema version 23). */
+  dense: z.boolean(),
   /** The push endpoints of the account's devices. */
   devices: z.array(z.string()),
 });

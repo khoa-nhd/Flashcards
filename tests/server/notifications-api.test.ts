@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { notificationsResponseSchema } from '../../shared/api.js';
 import { createApp } from '../../server/create-app.js';
+import { NotificationService, createMemoryNotificationStore } from '../../server/notification-service.js';
 import { loadConfig } from '../../server/env.js';
 import { SUPABASE_ENV, call, createSupabaseTestApp, createTestUser, type TestApp, type TestUser } from '../helpers/supabase-app.js';
 import { createTestDatabase, type TestDatabase } from '../helpers/test-database.js';
@@ -59,6 +60,37 @@ describe('an account’s reminders', () => {
     expect(await view(bob)).toMatchObject({ devices: [], settings: { league: true } });
     await call(app, alice, '/api/notifications/unsubscribe', { method: 'POST', body: { endpoint: device.endpoint } });
     expect((await view(alice)).devices).toEqual([]);
+  });
+
+  it('saves dense mode and reports it', async () => {
+    expect(await view(alice)).toMatchObject({ dense: true, settings: { dense: false } });
+    const saved = await call(app, alice, '/api/notifications', { method: 'PUT', body: { dense: true } });
+    expect(notificationsResponseSchema.parse(await saved.json())).toMatchObject({ dense: true, settings: { dense: true } });
+    expect(await view(alice)).toMatchObject({ dense: true, settings: { dense: true } });
+    expect(await view(bob)).toMatchObject({ settings: { dense: false } });
+  });
+
+  it('hides dense mode on a v22 database', async () => {
+    const saved: unknown[] = [];
+    const store = createMemoryNotificationStore();
+    const service = new NotificationService({
+      database: {
+        ...store,
+        saveNotificationSettings: async (settings) => {
+          saved.push(settings);
+          await store.saveNotificationSettings!(settings);
+        },
+      },
+      sender: { send: async () => 'ok' },
+      publicKey: VAPID.VAPID_PUBLIC_KEY,
+      available: true,
+      denseAvailable: false,
+    });
+    expect(await service.view()).toMatchObject({ dense: false, settings: { dense: false } });
+    const reply = await service.save({ dense: true, league: false });
+    expect(reply).toMatchObject({ dense: false, settings: { dense: false, league: false } });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).not.toHaveProperty('dense');
   });
 
   it('refuse a time that is not one, and an address that is not https', async () => {
