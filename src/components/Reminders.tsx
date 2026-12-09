@@ -86,6 +86,8 @@ export function ReminderSettings() {
   /** This browser's push address, read again after every change. */
   const [here, setHere] = useState<string | null>(null);
   const [changes, setChanges] = useState(0);
+  /** The Frequent reminders choice shown while its save is on the way. */
+  const [denseNow, setDenseNow] = useState<boolean | null>(null);
   useEffect(() => {
     let current = true;
     currentEndpoint().then(
@@ -125,6 +127,25 @@ export function ReminderSettings() {
     }
   };
   const save = (settings: Partial<NotificationSettings>) => act('save', () => api.saveNotifications(settings));
+  const denseNote = 'reminders-dense-note';
+  const denseOn = denseNow ?? data.settings.dense;
+  /** Flips at once; a failed save puts the old value back and says why. */
+  const setDense = async (next: boolean) => {
+    setDenseNow(next);
+    try {
+      reminders.adopt(await api.saveNotifications({ dense: next }));
+    } catch (cause) {
+      toasts.show({
+        message:
+          cause instanceof ApiError || cause instanceof Error
+            ? cause.message
+            : pick(language, 'That did not work.', 'Không thực hiện được.'),
+      });
+    } finally {
+      setDenseNow(null);
+      setChanges((count) => count + 1);
+    }
+  };
 
   return (
     <section className={`${CARD} flex flex-col gap-4 p-5`}>
@@ -215,21 +236,51 @@ export function ReminderSettings() {
           )}
 
           <fieldset className="flex flex-col gap-3" disabled={busy !== null}>
+            {data.dense && (
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                  checked={denseOn}
+                  onChange={(event) => void setDense(event.target.checked)}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium text-ink">{pick(language, 'Frequent reminders', 'Nhắc học dày đặc')}</span>
+                  <span className={HELP}>
+                    {pick(
+                      language,
+                      'Up to 15 a day, at least 45 minutes apart: goals, streak, words due, league, friends. Off: at most 2 a day.',
+                      'Tối đa 15 thông báo/ngày, cách nhau ít nhất 45 phút: mục tiêu, chuỗi, từ cần ôn, hạng đấu, bạn bè. Tắt: tối đa 2 thông báo/ngày.',
+                    )}
+                  </span>
+                </span>
+              </label>
+            )}
             {KINDS.map((kind) => {
               const [name, detail] = language === 'en' ? kind.en : kind.vi;
+              // Still clickable, so the choice can be made ahead; dimmed because it does nothing yet.
+              const needsDense = data.dense && !denseOn && (kind.key === 'league' || kind.key === 'social');
               return (
-                <label key={kind.key} className="flex items-start gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 accent-[var(--color-accent)]"
-                    checked={data.settings[kind.key]}
-                    onChange={(event) => void save({ [kind.key]: event.target.checked })}
-                  />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="font-medium text-ink">{name}</span>
-                    <span className={HELP}>{detail}</span>
-                  </span>
-                </label>
+                <div key={kind.key} className={`flex flex-col gap-1 ${needsDense ? 'opacity-60' : ''}`}>
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                      aria-describedby={needsDense ? `${denseNote}-${kind.key}` : undefined}
+                      checked={data.settings[kind.key]}
+                      onChange={(event) => void save({ [kind.key]: event.target.checked })}
+                    />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-medium text-ink">{name}</span>
+                      <span className={HELP}>{detail}</span>
+                    </span>
+                  </label>
+                  {needsDense && (
+                    <span id={`${denseNote}-${kind.key}`} className={`${HELP} pl-7`}>
+                      {pick(language, 'Only used with Frequent reminders on', 'Chỉ dùng khi bật Nhắc học dày đặc')}
+                    </span>
+                  )}
+                </div>
               );
             })}
           </fieldset>
