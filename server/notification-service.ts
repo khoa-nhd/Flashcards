@@ -12,6 +12,7 @@ import webPush from 'web-push';
 import { z } from 'zod';
 import type { NotificationSettings, NotificationsResponse } from '../shared/api.js';
 import { leagueWeekOf } from '../shared/gamification/league.js';
+import { SUGGESTED_STUDY_GOALS } from '../shared/study-goals.js';
 import { decide, type Candidate, type LeagueMember, type Reminder, type Social } from '../shared/notifications.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './supabase/database.types.js';
@@ -175,6 +176,17 @@ export function candidateFrom(row: z.infer<typeof candidateRowSchema>): Candidat
         ? null
         : { id: result.id, tier: Number(result.tier ?? 1), rank: Number(result.rank ?? 0), outcome: String(result.outcome ?? 'stay') },
     goldenHourOn: row.golden_hour,
+    // Placeholders: the next task reads dense, goal_progress and last_sent_at from the row.
+    dense: false,
+    goalProgress: {
+      newWords: 0,
+      reviews: 0,
+      practice: 0,
+      newGoal: SUGGESTED_STUDY_GOALS.newWords,
+      reviewGoal: SUGGESTED_STUDY_GOALS.reviews,
+      practiceGoal: SUGGESTED_STUDY_GOALS.practice,
+    },
+    lastSentAt: null,
   };
 }
 

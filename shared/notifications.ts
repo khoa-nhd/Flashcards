@@ -8,16 +8,59 @@ import type { IsoDate } from './dates.js';
 import { goldenHour } from './gamification/economy.js';
 import { GROUP_SIZE, MOVING, TIERS, botXp, groupBots, leagueWeekOf, rankStandings } from './gamification/league.js';
 
-/** At most this many reminders a day, whatever happens. */
-export const DAILY_LIMIT = 6;
-/** The streak reminders, in the account's own time. */
-export const STREAK_TIMES = ['20:00', '22:30'] as const;
+/** At most this many reminders a day: two normally, more when the account asked for dense reminders. */
+export const DAILY_LIMIT_NORMAL = 2;
+export const DAILY_LIMIT_DENSE = 15;
+/** Two reminders to one person are always at least this far apart. */
+export const MIN_GAP_MINUTES = 45;
+/** The streak reminders of dense mode, in the account's own time. Normal mode keeps only 22:30. */
+export const DENSE_STREAK_TIMES = ['18:00', '20:00', '21:30', '22:30', '23:30'] as const;
+/** Words newly due that earn a "more words are due" reminder, and how many of those a day. */
+export const DUE_JUMP = 10;
+export const DUE_JUMPS_PER_DAY = 2;
+/** What to send first when several are wanted at once, as key prefixes. */
+export const PRIORITY: readonly string[] = [
+  'streak_',
+  'goal_almost',
+  'reminder',
+  'challenge:',
+  'league_',
+  'golden',
+  'goal_half',
+  'dense_due:',
+  'dense_noon',
+  'dense_morning',
+  'friend:',
+];
 /** How long after the chosen time the daily reminder may still go: a late timer still reminds. */
 export const REMINDER_WINDOW_MINUTES = 120;
 /** How long before the golden hour its reminder goes. */
 export const GOLDEN_LEAD_MINUTES = 20;
 /** The league's Sunday-evening warning, in Vietnam's time. */
 export const DEMOTION_WARNING_FROM = '18:00';
+
+/** Today's progress and goals, as the database counts them. */
+export interface GoalProgress {
+  newWords: number;
+  reviews: number;
+  practice: number;
+  newGoal: number;
+  reviewGoal: number;
+  practiceGoal: number;
+}
+
+/** How far along today's goals are (each goal counts at most once), and how much is still missing. */
+export function goalPercent(progress: GoalProgress): { percent: number; left: number } {
+  const pairs: Array<[number, number]> = [
+    [progress.newWords, progress.newGoal],
+    [progress.reviews, progress.reviewGoal],
+    [progress.practice, progress.practiceGoal],
+  ];
+  const set = pairs.filter(([, goal]) => goal > 0);
+  if (set.length === 0) return { percent: 100, left: 0 };
+  const ratio = set.reduce((sum, [done, goal]) => sum + Math.min(1, done / goal), 0) / set.length;
+  return { percent: Math.floor(ratio * 100 + 1e-9), left: set.reduce((sum, [done, goal]) => sum + Math.max(0, goal - done), 0) };
+}
 
 export interface Candidate {
   user: string;
@@ -41,6 +84,11 @@ export interface Candidate {
   leagueResult: { id: string; tier: number; rank: number; outcome: string } | null;
   /** Whether the admin left the golden hour on. */
   goldenHourOn: boolean;
+  /** Whether the account asked for dense reminders. */
+  dense: boolean;
+  goalProgress: GoalProgress;
+  /** When the last reminder went to this person, on any day (ISO). */
+  lastSentAt: string | null;
 }
 
 export interface LeagueMember {
@@ -137,22 +185,36 @@ export function decide(candidates: readonly Candidate[], league: readonly League
     /** Remembered only once its reminder goes (or is not wanted), so quiet hours delay it rather than drop it. */
     const once: Array<{ key: string; state: string; value: string; wanted: boolean }> = [];
 
-    // The streak, before the day is over.
+    const { percent, left } = goalPercent(person.goalProgress);
+    const done = person.goalProgress.newWords + person.goalProgress.reviews + person.goalProgress.practice;
+    const stamp = (milestone: string) => milestone.replace(':', '');
+
+    // The streak, before the day is over. Normal mode keeps only the last warning; dense mode has five.
     if (person.kinds.streak && person.streakAlive && !person.metToday) {
-      if (at >= minutes(STREAK_TIMES[1])) {
-        want(
-          'streak_2230',
-          pick(lang, 'Your streak ends at midnight', 'Chuỗi ngày sắp đứt'),
-          pick(lang, 'A few reviews keep it going.', 'Ôn vài từ trước nửa đêm để giữ chuỗi.'),
-          '/review',
-        );
-      } else if (at >= minutes(STREAK_TIMES[0])) {
-        want(
-          'streak_2000',
-          pick(lang, 'Keep your streak', 'Giữ chuỗi ngày nhé'),
-          pick(lang, 'Today’s goals are not met yet.', 'Hôm nay bạn chưa đạt mục tiêu.'),
-          '/review',
-        );
+      if (!person.dense) {
+        if (at >= minutes('22:30')) {
+          want(
+            'streak_2230',
+            pick(lang, 'Your streak ends at midnight', 'Chuỗi ngày sắp đứt'),
+            pick(lang, 'A few reviews keep it going.', 'Ôn vài từ trước nửa đêm để giữ chuỗi.'),
+            '/review',
+          );
+        }
+      } else {
+        // A late run sends only the latest milestone; the earlier ones have passed.
+        const latest = [...DENSE_STREAK_TIMES].reverse().find((milestone) => at >= minutes(milestone));
+        const [passedDay, passed] = (person.state.streak_passed ?? '').split(':');
+        if (latest !== undefined && !(passedDay === day && Number(passed) >= Number(stamp(latest)))) {
+          const text: Record<string, [string, string, string, string]> = {
+            '18:00': ['Keep your streak', 'Today’s goals are not met yet.', 'Giữ chuỗi ngày nhé', 'Hôm nay bạn chưa đạt mục tiêu.'],
+            '20:00': ['Your streak needs you', 'Today’s goals are not met yet.', 'Chuỗi ngày đang chờ bạn', 'Hôm nay bạn chưa đạt mục tiêu.'],
+            '21:30': ['Two hours to keep your streak', 'A few reviews are enough.', 'Còn ít giờ để giữ chuỗi', 'Ôn vài từ là đủ.'],
+            '22:30': ['Your streak ends at midnight', 'A few reviews keep it going.', 'Chuỗi ngày sắp đứt', 'Ôn vài từ trước nửa đêm để giữ chuỗi.'],
+            '23:30': ['Last call for your streak', 'Thirty minutes left.', 'Sắp hết ngày rồi', 'Còn 30 phút để giữ chuỗi.'],
+          };
+          const [titleEn, bodyEn, titleVi, bodyVi] = text[latest]!;
+          want(`streak_${stamp(latest)}`, pick(lang, titleEn, titleVi), pick(lang, bodyEn, bodyVi), '/review');
+        }
       }
     }
 
@@ -167,8 +229,67 @@ export function decide(candidates: readonly Candidate[], league: readonly League
       );
     }
 
-    // The golden hour, just before it starts.
-    if (person.kinds.social && person.goldenHourOn) {
+    // Dense mode: the goals, the morning, the noon, and words falling due.
+    if (person.dense && person.kinds.reminder && !person.metToday) {
+      if (percent >= 80 && left > 0) {
+        want(
+          'goal_almost',
+          pick(lang, 'Almost there', 'Gần đạt mục tiêu rồi'),
+          pick(lang, `Only ${left} more to reach today’s goals.`, `Chỉ còn ${left} nữa là đạt mục tiêu hôm nay.`),
+          '/review',
+        );
+      } else if (percent < 50 && at >= minutes('15:00')) {
+        want(
+          'goal_half',
+          pick(lang, 'Today’s goals are waiting', 'Mục tiêu hôm nay đang chờ'),
+          pick(lang, `Only ${percent}% of today’s goals so far.`, `Mới được ${percent}% mục tiêu hôm nay.`),
+          '/review',
+        );
+      }
+      if (done === 0 && at >= minutes('12:00')) {
+        want(
+          'dense_noon',
+          pick(lang, 'No reviews yet today', 'Chưa ôn từ nào hôm nay'),
+          pick(lang, 'A short session gets you started.', 'Ôn một chút để bắt đầu nhé.'),
+          '/review',
+        );
+      }
+    }
+    if (person.dense && person.kinds.reminder && person.due > 0) {
+      const since = (at - minutes(person.quietUntil) + 1440) % 1440;
+      if (since < REMINDER_WINDOW_MINUTES) {
+        want(
+          'dense_morning',
+          pick(lang, 'Good morning', 'Chào buổi sáng'),
+          pick(lang, `${person.due} ${person.due === 1 ? 'word is' : 'words are'} due today.`, `Hôm nay có ${person.due} từ cần ôn.`),
+          '/review',
+        );
+      }
+    }
+    // The count of due words, remembered per day: the first run sets it, a rise of ten is news, a fall lowers it.
+    let dueMark: string | null = null;
+    if (person.dense && person.kinds.reminder) {
+      const [markDay, markValue] = (person.state.due ?? '').split(':');
+      const current = `${day}:${person.due}`;
+      if (markDay !== day || markValue === undefined) remember('due', current);
+      else {
+        const base = Number(markValue);
+        const jumps = person.sent.filter((key) => key.startsWith('dense_due:')).length;
+        if (person.due < base) remember('due', current);
+        else if (person.due - base >= DUE_JUMP && jumps < DUE_JUMPS_PER_DAY) {
+          dueMark = current;
+          want(
+            `dense_due:${jumps + 1}`,
+            pick(lang, 'More words are due', 'Có thêm từ đến hạn'),
+            pick(lang, `${person.due - base} more words just came due.`, `Thêm ${person.due - base} từ vừa đến hạn ôn.`),
+            '/review',
+          );
+        }
+      }
+    }
+
+    // The golden hour, just before it starts. Not delayed: if the gap holds it back, it is simply dropped.
+    if (person.dense && person.kinds.social && person.goldenHourOn) {
       const start = goldenHour(user, day) * 60;
       if (start - at > 0 && start - at <= GOLDEN_LEAD_MINUTES) {
         want(
@@ -184,7 +305,7 @@ export function decide(candidates: readonly Candidate[], league: readonly League
     const zone = zones.get(user);
     if (zone !== undefined) {
       const before = person.state.zone;
-      if (person.kinds.league && before === `${week}:up` && zone !== 'up') {
+      if (person.dense && person.kinds.league && before === `${week}:up` && zone !== 'up') {
         want(
           'league_overtaken',
           pick(lang, 'You were pushed out of the promotion zone', 'Bạn vừa bị đẩy khỏi vùng lên hạng'),
@@ -192,7 +313,7 @@ export function decide(candidates: readonly Candidate[], league: readonly League
           '/league',
         );
       }
-      if (person.kinds.league && sundayEvening && zone === 'down') {
+      if (person.dense && person.kinds.league && sundayEvening && zone === 'down') {
         want(
           'league_down',
           pick(lang, 'The week ends tonight', 'Tuần đấu kết thúc tối nay'),
@@ -204,8 +325,8 @@ export function decide(candidates: readonly Candidate[], league: readonly League
     }
     const result = person.leagueResult;
     if (result !== null && person.state.result !== result.id) {
-      once.push({ key: 'league_result', state: 'result', value: result.id, wanted: person.kinds.league });
-      if (person.kinds.league) {
+      once.push({ key: 'league_result', state: 'result', value: result.id, wanted: person.dense && person.kinds.league });
+      if (person.dense && person.kinds.league) {
         const title =
           result.outcome === 'up'
             ? pick(lang, 'Promoted', 'Bạn đã lên hạng')
@@ -223,7 +344,7 @@ export function decide(candidates: readonly Candidate[], league: readonly League
       if (entry.kind === 'friend') {
         const ahead = entry.otherXp > entry.myXp ? 'them' : 'me';
         const key = `ahead:${entry.other}`;
-        if (person.kinds.social && person.state[key] === `${week}:me` && ahead === 'them') {
+        if (person.dense && person.kinds.social && person.state[key] === `${week}:me` && ahead === 'them') {
           want(
             `friend:${entry.other}`,
             pick(lang, `${name} passed you`, `${name} vừa vượt bạn`),
@@ -235,8 +356,8 @@ export function decide(candidates: readonly Candidate[], league: readonly League
       } else {
         const key = `challenge:${entry.id}`;
         if (person.state[key] === undefined) {
-          once.push({ key, state: key, value: 'seen', wanted: person.kinds.social });
-          if (person.kinds.social)
+          once.push({ key, state: key, value: 'seen', wanted: person.dense && person.kinds.social });
+          if (person.dense && person.kinds.social)
             want(
               key,
               pick(lang, `${name} challenged you`, `${name} thách đấu bạn`),
@@ -247,11 +368,16 @@ export function decide(candidates: readonly Candidate[], league: readonly League
       }
     }
 
-    // Quiet hours and the daily limit keep only what may go now.
-    const going = isQuiet(person.time, person.quietFrom, person.quietUntil)
-      ? []
-      : wanted.slice(0, Math.max(0, DAILY_LIMIT - person.sent.length));
+    // Quiet hours, the gap and the daily limit decide whether anything may go now; then the first by priority.
+    const gapped = person.lastSentAt !== null && now.getTime() - new Date(person.lastSentAt).getTime() < MIN_GAP_MINUTES * 60_000;
+    const limit = person.dense ? DAILY_LIMIT_DENSE : DAILY_LIMIT_NORMAL;
+    const rank = (key: string) => PRIORITY.findIndex((prefix) => key.startsWith(prefix));
+    const open = !isQuiet(person.time, person.quietFrom, person.quietUntil) && !gapped && person.sent.length < limit;
+    const chosen = open ? [...wanted].sort((a, b) => rank(a.key) - rank(b.key))[0] : undefined;
+    const going = chosen === undefined ? [] : [chosen];
     decision.sends.push(...going);
+    if (chosen?.key.startsWith('streak_') && person.dense) remember('streak_passed', `${day}:${chosen.key.slice('streak_'.length)}`);
+    if (chosen?.key.startsWith('dense_due:') && dueMark !== null) remember('due', dueMark);
     for (const entry of once) {
       if (!entry.wanted || going.some((send) => send.key === entry.key)) remember(entry.state, entry.value);
     }
