@@ -183,7 +183,7 @@ describe('dense reminders (schema version 23)', () => {
   it('reads a row from a database below version 23, with the defaults', async () => {
     await device(alice, 'a');
     const [row] = await rawCandidates();
-    const { dense, goal_progress, last_sent_at, ...old } = row!.row;
+    const old = Object.fromEntries(Object.entries(row!.row).filter(([key]) => !['dense', 'goal_progress', 'last_sent_at'].includes(key)));
     const candidate = candidateFrom(candidateRowSchema.parse(old));
     expect(candidate.dense).toBe(false);
     expect(candidate.goalProgress).toEqual({ newWords: 0, reviews: 0, practice: 0, newGoal: 10, reviewGoal: 30, practiceGoal: 20 });

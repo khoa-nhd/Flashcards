@@ -345,8 +345,8 @@ export class NotificationService {
     const current = (await this.need(database.notificationSettings).call(database)) ?? DEFAULTS;
     const next = { ...current, ...settings };
     // Before schema version 23 there is no dense column: the choice is not passed on.
-    const { dense, ...withoutDense } = next;
-    await this.need(database.saveNotificationSettings).call(database, this.options.denseAvailable ? next : (withoutDense as NotificationSettings));
+    const kept = this.options.denseAvailable ? next : (Object.fromEntries(Object.entries(next).filter(([key]) => key !== 'dense')) as NotificationSettings);
+    await this.need(database.saveNotificationSettings).call(database, kept);
     return this.view();
   }
 
