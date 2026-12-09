@@ -67,6 +67,23 @@ describe("the frequent reminders switch", () => {
     expect(dense.checked).toBe(true);
     pending.resolve({ ...view, settings: { ...view.settings, dense: true } });
     await waitFor(() => expect(dense.checked).toBe(true));
+    // The server's answer was adopted: the "only used with" notes are gone.
+    await waitFor(() => expect(screen.queryByText(/chỉ dùng khi bật nhắc học dày đặc|only used with frequent reminders on/i)).toBeNull());
+  });
+
+  it('ignores a second click while the first save is on the way', async () => {
+    const { api, view } = await renderSettings(true);
+    const pending = deferred<Awaited<ReturnType<Api['saveNotifications']>>>();
+    api.saveNotifications.mockReturnValue(pending.promise);
+    const dense = (await screen.findByRole('checkbox', { name: /^(nhắc học dày đặc|frequent reminders)/i })) as HTMLInputElement;
+    fireEvent.click(dense);
+    fireEvent.click(dense);
+    expect(api.saveNotifications).toHaveBeenCalledTimes(1);
+    expect(dense.checked).toBe(true);
+    pending.resolve({ ...view, settings: { ...view.settings, dense: true } });
+    await waitFor(() => expect((dense as HTMLInputElement).disabled).toBe(false));
+    expect(dense.checked).toBe(true);
+    expect(api.saveNotifications).toHaveBeenCalledTimes(1);
   });
 
   it("goes back and tells the person when the save fails", async () => {

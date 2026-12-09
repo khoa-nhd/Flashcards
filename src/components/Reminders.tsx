@@ -129,8 +129,11 @@ export function ReminderSettings() {
   const save = (settings: Partial<NotificationSettings>) => act('save', () => api.saveNotifications(settings));
   const denseNote = 'reminders-dense-note';
   const denseOn = denseNow ?? data.settings.dense;
+  /** One save at a time: a pending Frequent reminders save holds the other controls too. */
+  const locked = busy !== null || denseNow !== null;
   /** Flips at once; a failed save puts the old value back and says why. */
   const setDense = async (next: boolean) => {
+    if (locked) return;
     setDenseNow(next);
     try {
       reminders.adopt(await api.saveNotifications({ dense: next }));
@@ -235,7 +238,7 @@ export function ReminderSettings() {
             </p>
           )}
 
-          <fieldset className="flex flex-col gap-3" disabled={busy !== null}>
+          <fieldset className="flex flex-col gap-3" disabled={locked}>
             {data.dense && (
               <label className="flex items-start gap-3 text-sm">
                 <input
@@ -298,7 +301,7 @@ export function ReminderSettings() {
                   type="time"
                   className={INPUT}
                   defaultValue={data.settings[key]}
-                  disabled={busy !== null}
+                  disabled={locked}
                   onBlur={(event) => {
                     if (event.target.value !== '' && event.target.value !== data.settings[key])
                       void save({ [key]: event.target.value.slice(0, 5) });
@@ -310,8 +313,8 @@ export function ReminderSettings() {
           <p className={HELP}>
             {pick(
               language,
-              'At most six a day, never in the quiet hours. Times are in your account’s time zone.',
-              'Tối đa sáu thông báo mỗi ngày, không gửi trong giờ yên lặng. Giờ theo múi giờ tài khoản.',
+              'Usually 2 a day; with Frequent reminders on, up to 15, at least 45 minutes apart. Never in the quiet hours. Times are in your account’s time zone.',
+              'Thường 2 thông báo mỗi ngày; bật Nhắc học dày đặc thì tối đa 15, cách nhau ít nhất 45 phút. Không gửi trong giờ yên lặng. Giờ theo múi giờ tài khoản.',
             )}
           </p>
         </>
@@ -367,8 +370,8 @@ export function ReminderPrompt({ metToday }: { metToday: boolean }) {
           <p className={HELP}>
             {pick(
               language,
-              'A reminder in the evening if the day’s goals are not met yet. Never in the night, at most six a day.',
-              'Một lời nhắc buổi tối nếu chưa đạt mục tiêu ngày. Không bao giờ gửi ban đêm, tối đa sáu lần mỗi ngày.',
+              'A reminder in the evening if the day’s goals are not met yet. Never in the night: usually 2 a day, up to 15 with Frequent reminders on.',
+              'Một lời nhắc buổi tối nếu chưa đạt mục tiêu ngày. Không bao giờ gửi ban đêm: thường 2 lần mỗi ngày, tối đa 15 nếu bật Nhắc học dày đặc.',
             )}
           </p>
         </div>
