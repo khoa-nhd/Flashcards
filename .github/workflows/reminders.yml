@@ -1,5 +1,4 @@
-# Reminders (docs/gamification-plan.md, phase 4): every 15 minutes, asks the app
-# to send what is due. Vercel's free plan runs its own cron only once a day.
+# Chạy tay. Bộ hẹn giờ thật nằm trong Supabase: supabase/setup/notify-timer.sql
 #
 # Needs three repository secrets (Settings -> Secrets and variables -> Actions):
 #   APP_URL                         the app's Production address
@@ -9,8 +8,6 @@
 name: Reminders
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions: {}
