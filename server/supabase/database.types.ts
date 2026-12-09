@@ -208,6 +208,8 @@ export interface Database {
           reminder_at: string;
           quiet_from: string;
           quiet_until: string;
+          /** From schema version 23. */
+          dense: boolean;
           updated_at: string;
         };
         Insert: {
@@ -219,6 +221,7 @@ export interface Database {
           reminder_at?: string;
           quiet_from?: string;
           quiet_until?: string;
+          dense?: boolean;
         };
         Update: {
           streak?: boolean;
@@ -228,6 +231,7 @@ export interface Database {
           reminder_at?: string;
           quiet_from?: string;
           quiet_until?: string;
+          dense?: boolean;
         };
         Relationships: [];
       };

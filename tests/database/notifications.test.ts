@@ -133,6 +133,60 @@ describe('the timer’s functions', () => {
   });
 });
 
+describe('dense reminders (schema version 23)', () => {
+  const rawCandidates = () =>
+    db.asAnon((s) =>
+      s.query<{ row: Record<string, unknown> }>(`select to_jsonb(t) as row from public.notify_candidates($1, now()) t`, [SECRET]),
+    );
+  const rawClaim = (sends: unknown[]) =>
+    db.asAnon((s) => s.query<{ key: string }>(`select * from public.notify_claim($1, $2::jsonb, '[]'::jsonb)`, [SECRET, JSON.stringify(sends)]));
+
+  it('reads dense, today’s goal progress and the last send', async () => {
+    await device(alice, 'a');
+    await device(bob, 'b');
+    await db.admin(`insert into public.notification_settings (user_id, dense) values ($1, true)`, [alice]);
+    await db.admin(
+      `insert into public.study_days (user_id, day, new_words, reviews, practice, new_goal, review_goal, practice_goal)
+       values ($1, (now() at time zone 'UTC')::date, 0, 12, 0, 10, 30, 20)`,
+      [alice],
+    );
+    await db.admin(
+      `insert into public.notifications_sent (user_id, day, key, sent_at) values ($1, (now() at time zone 'UTC')::date, 'k', now() - interval '10 minutes')`,
+      [alice],
+    );
+    const rows = (await rawCandidates()).map((each) => each.row);
+    const a = rows.find((row) => row.user_id === alice)!;
+    const b = rows.find((row) => row.user_id === bob)!;
+    expect(a.dense).toBe(true);
+    expect(a.goal_progress).toEqual({ new_words: 0, reviews: 12, practice: 0, new_goal: 10, review_goal: 30, practice_goal: 20 });
+    expect(a.last_sent_at).not.toBeNull();
+    expect(b.dense).toBe(false);
+    expect(b.last_sent_at).toBeNull();
+  });
+
+  it('falls back to the chosen goals, then the suggested ones, when today has no row', async () => {
+    await device(bob, 'b');
+    await db.admin(`insert into public.user_settings (user_id, study_goal_reviews) values ($1, 50) on conflict (user_id) do update set study_goal_reviews = 50`, [bob]);
+    const [row] = (await rawCandidates()).map((each) => each.row);
+    expect(row!.goal_progress).toEqual({ new_words: 0, reviews: 0, practice: 0, new_goal: 10, review_goal: 50, practice_goal: 20 });
+  });
+
+  it('claims nothing within 45 minutes of the last send, and one send per person per call', async () => {
+    await device(alice, 'a');
+    await db.admin(
+      `insert into public.notifications_sent (user_id, day, key, sent_at) values ($1, '2026-10-29', 'old', now() - interval '30 minutes')`,
+      [alice],
+    );
+    expect(await rawClaim([{ user: alice, day: '2026-10-30', key: 'one' }])).toEqual([]);
+    await db.admin('delete from public.notifications_sent');
+    const claimed = await rawClaim([
+      { user: alice, day: '2026-10-30', key: 'first' },
+      { user: alice, day: '2026-10-30', key: 'second' },
+    ]);
+    expect(claimed.map((row) => row.key)).toEqual(['first']);
+  });
+});
+
 describe('a timer run', () => {
   it('sends what is due once, and forgets a device that is gone', async () => {
     await device(alice, 'a');
