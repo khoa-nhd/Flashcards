@@ -307,6 +307,8 @@ describe.each(Array.from({ length: LATEST_SCHEMA_VERSION }, (_, index) => index 
     // Beyond that, only what opening any signed-in request needs: the schema version and the account's settings.
     forQueue.delete('relation vocabulary_cards');
     forQueue.delete('relation user_settings');
+    // Only for words that may have three Remember answers; the log read is already shaped to the version.
+    forQueue.delete('relation review_logs');
     forQueue.delete('function app_schema_version');
     expect([...forQueue]).toEqual([]);
   });

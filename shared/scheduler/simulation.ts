@@ -82,6 +82,15 @@ export function standingReviews(events: readonly HistoryEvent[]): { reviews: Sta
   return { reviews, leftOut };
 }
 
+/** How many Remember answers each word has that were not taken back; practice never counts. */
+export function rememberCounts(events: readonly HistoryEvent[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const review of standingReviews(events).reviews) {
+    if (review.action === 'remember') counts.set(review.vocabularyId, (counts.get(review.vocabularyId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * One word's saved answers put through FSRS from the start. The word enters
  * as a new card at its first saved answer: whatever happened before the

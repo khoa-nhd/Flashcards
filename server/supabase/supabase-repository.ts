@@ -255,8 +255,8 @@ export class SupabaseVocabularyRepository implements VocabularyRepository, Vocab
     );
   }
 
-  async listHistory(): Promise<HistoryEvent[]> {
-    return (await this.database.listReviewLogs()).map((row) => ({
+  async listHistory(ids?: readonly string[]): Promise<HistoryEvent[]> {
+    return (await this.database.listReviewLogs(ids)).map((row) => ({
       id: row.id,
       vocabularyId: row.vocabulary_id,
       // Before the column existed every row was a review.

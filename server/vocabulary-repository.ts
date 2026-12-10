@@ -233,8 +233,11 @@ export interface VocabularyRepository {
   cardReviewStats(since: IsoDate): Promise<Map<string, CardHistory>>;
   /** One day of one word's answers, review and practice together, for the recovery rule. Empty where none are kept. */
   weakWordDays(): Promise<WeakWordDayRow[]>;
-  /** The whole review history, oldest first, exactly as recorded. For the account's own export. */
-  listHistory(): Promise<HistoryEvent[]>;
+  /**
+   * The whole review history, oldest first, exactly as recorded. For the account's own export.
+   * With `ids` a repository may return only those words' events (or all of them).
+   */
+  listHistory(ids?: readonly string[]): Promise<HistoryEvent[]>;
   /** Records one practice answer, once per request id. It never changes mastery, the review date or FSRS state. */
   recordPractice(write: PracticeWrite): Promise<PracticeWriteResult>;
   /** Practice answers per day and study mode in a range of the reviewer's days. Empty where none are kept. */

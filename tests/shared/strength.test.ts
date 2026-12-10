@@ -55,9 +55,10 @@ describe('the strength level', () => {
     expect(strengthPercent(6)).toBeCloseTo(55.56, 2);
   });
 
-  it('folds the definition and example away from level 6, above level 5 as the owner asked', () => {
-    expect(isDetailCollapsed(5)).toBe(false);
-    expect(isDetailCollapsed(6)).toBe(true);
+  it('folds the definition and example away after three Remember answers, as the owner asked', () => {
+    expect(isDetailCollapsed(0)).toBe(false);
+    expect(isDetailCollapsed(2)).toBe(false);
+    expect(isDetailCollapsed(3)).toBe(true);
     expect(isDetailCollapsed(10)).toBe(true);
   });
 

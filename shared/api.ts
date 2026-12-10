@@ -95,7 +95,7 @@ export const reviewCardSchema = z.object({
   dueOn: isoDateSchema.optional(),
   /** The FSRS-derived strength shown to the reviewer. */
   memory: memoryStrengthSchema.optional(),
-  /** True when the answer details start folded away (strength level 6 and above). */
+  /** True when the answer details start folded away (remembered 3 times or more). */
   detailCollapsed: z.boolean().default(false),
   /** The stored revision this card was read at, where the database keeps one. */
   revision: z.number().int().min(0).optional(),

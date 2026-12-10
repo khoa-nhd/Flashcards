@@ -582,3 +582,24 @@ describe('editing a word under FSRS alone', () => {
     expect(after.meaning).toBe('nghĩa');
   });
 });
+
+describe('folding the definition and example away', () => {
+  const early = async () =>
+    queueResponseSchema.parse(await (await call(app, alice, '/api/review-queue?focus=early&days=14')).json());
+
+  it('starts after three Remember answers that were not taken back, counted from the history', async () => {
+    const steady = await addWord(alice, 'steady');
+    const stumbled = await addWord(alice, 'stumbled');
+    for (let revision = 0; revision < 3; revision += 1) {
+      expect((await answer(alice, remember(steady.id, revision, { allowNotDue: true }))).status).toBe(200);
+    }
+    // A Not remember first, then two Remember: three answers, but only two remembered.
+    expect((await answer(alice, { ...remember(stumbled.id, 0), action: 'not_remember' })).status).toBe(200);
+    for (let revision = 1; revision < 3; revision += 1) {
+      expect((await answer(alice, remember(stumbled.id, revision, { allowNotDue: true }))).status).toBe(200);
+    }
+    const cards = new Map((await early()).cards.map((card) => [card.word, card]));
+    expect(cards.get('steady')?.detailCollapsed).toBe(true);
+    expect(cards.get('stumbled')?.detailCollapsed).toBe(false);
+  });
+});

@@ -49,7 +49,7 @@ import {
 } from '../shared/scheduler/fsrs.js';
 import { DEFAULT_RATING_MAP, ratingFor, type RatingMap } from '../shared/scheduler/rating-map.js';
 import { isDetailCollapsed, memoryStrength, strengthLevelOf } from '../shared/scheduler/strength.js';
-import { simulate } from '../shared/scheduler/simulation.js';
+import { rememberCounts, simulate } from '../shared/scheduler/simulation.js';
 import { PRACTICE_MASTERY_MAX, STUDY_MODES, judge, practiceMasteryOf, type PracticeWord } from '../shared/study-modes.js';
 import type { CardFieldConfig, StoredFsrs, VocabularyRecord } from '../shared/vocabulary.js';
 import type { WeakRecoveryView } from '../shared/api.js';
@@ -85,6 +85,11 @@ export interface ReviewServiceOptions {
 
 /** A record on its way into the queue: judged by the date in charge, carrying the stored date for the card. */
 type Candidate = VocabularyRecord & { storedReview: IsoDate | null };
+
+/** Answers given minus lapses: never below the true Remember count, and a little above it when a word's first answer was Not remember. */
+function approximateRemembers(memory: { reps: number; lapses: number }): number {
+  return Math.max(0, memory.reps - memory.lapses);
+}
 
 /** How far ahead of the server's own clock an answer's stated instant may be. */
 const ANSWER_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
@@ -343,9 +348,10 @@ export class ReviewService {
     }
 
     const live = records.filter((record) => record.suspended !== true).length;
+    const remembered = await this.rememberedByWord(queue);
     return {
       cards: queue.map((record) => {
-        const card = this.toCard(record);
+        const card = this.toCard(record, remembered.get(record.id));
         const recovery = focus?.kind === 'weak' ? focus.recovery?.get(card.id) : undefined;
         return recovery === undefined
           ? card
@@ -916,7 +922,7 @@ export class ReviewService {
    * Shapes a word for the FSRS-only card. All content is sent; a high
    * strength level only tells the browser to start with details folded.
    */
-  private toFsrsCard(record: Candidate): ReviewCard {
+  private toFsrsCard(record: Candidate, remembered?: number): ReviewCard {
     const { cardFields } = this.options;
     const state = record.fsrs?.state ?? null;
     const settings = this.options.fsrs?.settings ?? DEFAULT_FSRS_SETTINGS;
@@ -937,7 +943,7 @@ export class ReviewService {
       nextReview: record.dueOn ?? record.nextReview,
       dueOn: record.dueOn ?? undefined,
       memory,
-      detailCollapsed: isDetailCollapsed(memory.level),
+      detailCollapsed: isDetailCollapsed(remembered ?? approximateRemembers(memory)),
       revision: record.revision ?? 0,
       suspended: record.suspended === true,
       front,
@@ -946,9 +952,29 @@ export class ReviewService {
     };
   }
 
+  /**
+   * The exact Remember count (answers not taken back) for the words that could have three or more.
+   * Answers given minus lapses never falls below the true count, so any other word is already known to
+   * have fewer and costs no history read. If the history cannot be read, the estimate stands.
+   */
+  private async rememberedByWord(queue: readonly Candidate[]): Promise<Map<string, number>> {
+    const settings = this.options.fsrs?.settings ?? DEFAULT_FSRS_SETTINGS;
+    const maybe = queue.filter((record) => {
+      const state = record.fsrs?.state ?? null;
+      return isDetailCollapsed(approximateRemembers(memoryStrength(state, { retrievability: fsrsRetrievability(state, this.now(), settings) })));
+    });
+    if (maybe.length === 0) return new Map();
+    try {
+      const counts = rememberCounts(await this.options.repository.listHistory(maybe.map((record) => record.id)));
+      return new Map(maybe.map((record) => [record.id, counts.get(record.id) ?? 0]));
+    } catch {
+      return new Map();
+    }
+  }
+
   /** Shapes a record for the browser in the legacy mastery path. */
-  private toCard(record: Candidate): ReviewCard {
-    if (this.fsrsMode()) return this.toFsrsCard(record);
+  private toCard(record: Candidate, remembered?: number): ReviewCard {
+    if (this.fsrsMode()) return this.toFsrsCard(record, remembered);
     const { rules, cardFields } = this.options;
     const mastery = resolveMastery(record.mastery, rules) ?? 0;
     const detailsVisible = areDetailsVisible(mastery, rules);

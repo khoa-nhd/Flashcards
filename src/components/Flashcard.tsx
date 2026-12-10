@@ -8,6 +8,7 @@ import { useSwipe } from '../hooks/useSwipe.js';
 import { useSettings, useUiLanguage } from '../app-context.js';
 import { pick } from '../lib/i18n.js';
 import type { SwipeDirection } from '../lib/gesture.js';
+import { DETAIL_REVEAL_AFTER_MS } from '../../shared/scheduler/strength.js';
 import { StrengthPill } from './badges.js';
 import { speak, stopSpeaking } from '../lib/speech.js';
 import { SpeakButton } from './SpeakButton.js';
@@ -82,8 +83,14 @@ muted = false,
   // The answer is not put in the document until the card is first flipped.
   const [revealed, setRevealed] = useState(flipped);
   if (flipped && !revealed) setRevealed(true);
-  // Level 6 and above starts with the definition and example folded away.
+  // A word remembered three times starts with the definition and example folded away;
+  // staying on its card for 5 seconds opens them (the card remounts per word, so the clock restarts).
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    if (!card.detailCollapsed) return;
+    const timer = setTimeout(() => setDetailsOpen(true), DETAIL_REVEAL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [card.id, card.detailCollapsed]);
   const detailsCollapsed = card.memory !== undefined && card.detailCollapsed && !detailsOpen;
   const meaningFields = card.back.filter((field) => field.key === 'meaning');
   const detailFields = card.back.filter((field) => field.key !== 'meaning');
@@ -215,8 +222,8 @@ muted = false,
                     <p className="mt-2 text-xs text-faint">
                       {pick(
                         language,
-                        'The details are folded away at this strength level. They are still there when you need them.',
-                        'Định nghĩa và ví dụ được thu gọn ở mức sức nhớ này. Bạn vẫn mở lại được khi cần.',
+                        'Folded away because you remembered this word 3 times. They open by themselves after 5 seconds on the card.',
+                        'Đã thu gọn vì bạn nhớ từ này 3 lần. Ở lại thẻ quá 5 giây thì tự mở.',
                       )}
                     </p>
                   </div>
@@ -238,7 +245,7 @@ muted = false,
                   <p className="text-center text-sm leading-relaxed text-muted">
                     {card.detailsHidden
                       ? card.memory !== undefined
-                        ? 'The definition and example are folded away at this memory strength. They are still there when you need them.'
+                        ? 'The definition and example are folded away for this word. They are still there when you need them.'
                         : 'The definition and example are hidden at this mastery level. Recall them from memory.'
                       : 'No definition or example is recorded for this word.'}
                   </p>

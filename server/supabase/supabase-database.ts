@@ -718,7 +718,8 @@ export interface VocabularyDatabase {
   /** One day of one word's answers, review and practice together. Needs schema version 14. */
   weakWordDays(): Promise<WeakWordDayDbRow[]>;
   /** Every row of the caller's review history, oldest first. Reads only. */
-  listReviewLogs(): Promise<ReviewLogRow[]>;
+  /** The review log, oldest first; with `ids`, only those words' rows. */
+  listReviewLogs(ids?: readonly string[]): Promise<ReviewLogRow[]>;
   // ---- Collections, further examples, relationships. All need schema version 7. ----
   /** The caller's collections, by name. */
   listCollections(): Promise<CollectionRow[]>;
@@ -1266,17 +1267,39 @@ export function createSupabaseDatabase(
       return rows.data;
     },
 
-    listReviewLogs: () =>
-      readTable(
-        (from, to) =>
-          client
-            .from('review_logs')
-            .select(reviewLogColumns(schemaVersion))
-            .order('reviewed_at', { ascending: true })
-            .order('id', { ascending: true })
-            .range(from, to),
-        reviewLogRowSchema,
-      ),
+    listReviewLogs: async (ids) => {
+      if (ids === undefined) {
+        return readTable(
+          (from, to) =>
+            client
+              .from('review_logs')
+              .select(reviewLogColumns(schemaVersion))
+              .order('reviewed_at', { ascending: true })
+              .order('id', { ascending: true })
+              .range(from, to),
+          reviewLogRowSchema,
+        );
+      }
+      // A request line holds only so many ids, so the words are asked about in groups.
+      const groups: string[][] = [];
+      for (let at = 0; at < ids.length; at += 100) groups.push(ids.slice(at, at + 100));
+      const rows = await Promise.all(
+        groups.map((group) =>
+          readTable(
+            (from, to) =>
+              client
+                .from('review_logs')
+                .select(reviewLogColumns(schemaVersion))
+                .in('vocabulary_id', group)
+                .order('reviewed_at', { ascending: true })
+                .order('id', { ascending: true })
+                .range(from, to),
+            reviewLogRowSchema,
+          ),
+        ),
+      );
+      return rows.flat();
+    },
 
     listCollections: () =>
       readTable(

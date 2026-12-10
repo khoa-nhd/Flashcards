@@ -56,9 +56,14 @@ export function strengthPercent(level: StrengthLevel): number {
   return ((level - 1) * 100) / 9;
 }
 
-/** Definitions and examples are folded away once a word is well established. */
-export function isDetailCollapsed(level: StrengthLevel): boolean {
-  return level >= 6;
+/** Remember answers (not taken back) after which a word's definition and example start folded away. */
+export const DETAIL_COLLAPSE_AFTER_REMEMBERS = 3;
+/** How long a card with folded details may stay on screen before they open by themselves. */
+export const DETAIL_REVEAL_AFTER_MS = 5000;
+
+/** Definitions and examples are folded away once the word has been remembered three times. */
+export function isDetailCollapsed(rememberCount: number): boolean {
+  return rememberCount >= DETAIL_COLLAPSE_AFTER_REMEMBERS;
 }
 
 /** The full display model for one word, whether or not FSRS has seen it. */
