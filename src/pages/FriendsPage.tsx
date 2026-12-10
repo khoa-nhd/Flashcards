@@ -11,10 +11,10 @@ import { Icon } from '../components/Icon.js';
 import { TierBadge, timeLeft } from '../components/League.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SkeletonPage } from '../components/Skeleton.js';
+import { RefreshBar, SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, INPUT, PAGE, SECTION_TITLE } from '../components/ui.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { ApiError } from '../lib/api-client.js';
 import { pick, type UiLanguage } from '../lib/i18n.js';
 import { ROUTES, navigate, useLocation } from '../lib/router.js';
@@ -386,11 +386,12 @@ export function FriendsPage() {
   const { api } = useApp();
   const language = useUiLanguage();
   const location = useLocation();
-  const friends = useRemote(api.fetchFriends, 'Could not load your friends.');
+  const friends = useRemote(api.fetchFriends, 'Could not load your friends.', { peek: peekRead(api, 'fetchFriends') });
   const invite = location.query.get('invite');
 
   return (
     <div className={`${PAGE} mx-auto max-w-3xl`}>
+      <RefreshBar active={friends.refreshing} />
       <PageHeader
         title={pick(language, 'Friends', 'Bạn bè')}
         description={pick(

@@ -314,7 +314,14 @@ export type AppApi = ReviewApi &
   TransferApi &
   AiApi &
   CompetitionApi &
-  GachaApi;
+  GachaApi & {
+    /**
+     * This account's last copy of a read, if it is recent enough to show before
+     * the fresh answer arrives; never touches the network. Only the wrapped
+     * (cached) API has it.
+     */
+    peek?<T>(method: string, args?: unknown[]): Promise<T | null>;
+  };
 
 /** How requests prove who is asking, where the app has accounts. */
 export interface ApiAuth {

@@ -60,3 +60,13 @@ export function SkeletonPage({ kind, label }: { kind: SkeletonKind; label: strin
     </div>
   );
 }
+
+/** A thin line that runs along the top of a block while a kept copy is being refreshed. It never blocks anything. */
+export function RefreshBar({ active }: { active: boolean }) {
+  if (!active) return null;
+  return (
+    <div aria-hidden="true" className="relative h-0.5 w-full overflow-hidden rounded bg-line/40">
+      <div className="absolute inset-y-0 w-1/3 animate-pulse rounded bg-accent motion-reduce:animate-none" />
+    </div>
+  );
+}

@@ -1,15 +1,16 @@
 import type { DayPlanResponse } from '../../shared/api.js';
 import { useApp } from '../app-context.js';
-import { useRemote, type Remote } from '../hooks/useRemote.js';
+import { peekRead, useRemote, type Remote } from '../hooks/useRemote.js';
 import { count, formatDuration } from '../lib/format.js';
 
 /** The day's plan is loaded by whoever shows it, so their Refresh can re-read it. */
 export function useDayPlan(): Remote<DayPlanResponse> & {
+  refreshing: boolean;
   reload(): void;
   adopt(plan: DayPlanResponse): void;
 } {
   const { api } = useApp();
-  return useRemote(api.fetchPlan, 'Could not load your daily goal.');
+  return useRemote(api.fetchPlan, 'Could not load your daily goal.', { peek: peekRead(api, 'fetchPlan') });
 }
 
 export const hasGoal = (plan: DayPlanResponse): boolean => plan.reviews !== null || plan.time !== null;

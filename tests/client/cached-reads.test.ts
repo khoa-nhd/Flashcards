@@ -99,3 +99,35 @@ describe('reads that survive a lost connection', () => {
     }
   });
 });
+
+describe('peek: showing the copy first', () => {
+  it('peek gives this account’s copy without the network', async () => {
+    const { api, wrapped } = setup();
+    const first = await wrapped.fetchAnalytics();
+    await expect(wrapped.peek?.('fetchAnalytics')).resolves.toEqual(first);
+    expect(api.fetchAnalytics).toHaveBeenCalledTimes(1);
+  });
+
+  it('never gives another account’s copy', async () => {
+    const store = createMemoryStore();
+    const api = { fetchAnalytics: vi.fn(async () => ({ ok: true }) as unknown as AnalyticsResponse) };
+    const mine = withCachedReads(api as unknown as AppApi, { store, accountId: 'a' });
+    const theirs = withCachedReads(api as unknown as AppApi, { store, accountId: 'b' });
+    await mine.fetchAnalytics();
+    await expect(theirs.peek?.('fetchAnalytics')).resolves.toBeNull();
+  });
+
+  it('gives nothing for a copy older than a day', async () => {
+    const { wrapped, advance } = setup();
+    await wrapped.fetchEntry('00000000-0000-4000-8000-000000000001');
+    advance(25 / 24);
+    await expect(wrapped.peek?.('fetchEntry', ['00000000-0000-4000-8000-000000000001'])).resolves.toBeNull();
+  });
+
+  it('gives nothing from yesterday for a read that depends on the day', async () => {
+    const { wrapped, advance } = setup();
+    await wrapped.fetchAnalytics();
+    advance(1);
+    await expect(wrapped.peek?.('fetchAnalytics')).resolves.toBeNull();
+  });
+});

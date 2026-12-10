@@ -5,7 +5,7 @@
 import type { LeagueResponse } from '../../shared/api.js';
 import { MOVING, TIERS } from '../../shared/gamification/league.js';
 import { useApp, useUiLanguage } from '../app-context.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { leagueName } from '../lib/game-text.js';
 import { pick, type UiLanguage } from '../lib/i18n.js';
 import { ROUTES } from '../lib/router.js';
@@ -78,7 +78,7 @@ export function standing(language: UiLanguage, league: LeagueResponse): string |
 export function LeagueCard() {
   const { api } = useApp();
   const language = useUiLanguage();
-  const league = useRemote(api.fetchLeague, 'Could not load the league.');
+  const league = useRemote(api.fetchLeague, 'Could not load the league.', { peek: peekRead(api, 'fetchLeague') });
   if (league.status !== 'ready' || !league.data.available || !league.data.inLeagues) return null;
   const data = league.data;
   const line = standing(language, data);

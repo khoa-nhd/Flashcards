@@ -11,9 +11,9 @@ import { Icon } from '../components/Icon.js';
 import { standing, timeLeft } from '../components/League.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SkeletonPage } from '../components/Skeleton.js';
+import { RefreshBar, SkeletonPage } from '../components/Skeleton.js';
 import { BUTTON_PRIMARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { leagueName } from '../lib/game-text.js';
 import { pick, type UiLanguage } from '../lib/i18n.js';
 import { ROUTES } from '../lib/router.js';
@@ -139,13 +139,14 @@ function FragmentRow({ row, language, up, down }: { row: LeagueRow; language: Ui
 export function LeaguePage() {
   const { api } = useApp();
   const language = useUiLanguage();
-  const league = useRemote(api.fetchLeague, 'Could not load the league.');
+  const league = useRemote(api.fetchLeague, 'Could not load the league.', { peek: peekRead(api, 'fetchLeague') });
   const now = useMinute();
 
   const data = league.status === 'ready' ? league.data : null;
   const tier = data?.group?.tier ?? data?.tier ?? 1;
   return (
     <div className={`${PAGE} mx-auto max-w-3xl`}>
+      <RefreshBar active={league.refreshing} />
       <PageHeader
         title={pick(language, 'League', 'Giải đấu')}
         description={pick(

@@ -23,6 +23,34 @@ const READ_CACHE_VERSION = 2;
 /** The longest a day-independent copy is served. */
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** The longest a copy is shown straight away, before the fresh answer arrives. */
+const PEEK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Every wrapped read and whether it depends on the reviewer's own day (so only
+ * a copy from today is used). The game pages are day-scoped too: a league or a
+ * shop from yesterday is not what is true now.
+ */
+const READS: Record<string, boolean> = {
+  fetchSettings: true,
+  fetchScheduler: true,
+  fetchSimulation: true,
+  fetchAnalytics: true,
+  fetchWeakWords: true,
+  fetchPlan: true,
+  fetchReviewDays: true,
+  fetchLeague: true,
+  fetchFriends: true,
+  fetchShop: true,
+  fetchCollection: true,
+  fetchProfile: true,
+  fetchLibrary: false,
+  fetchPracticeHistory: false,
+  fetchPracticeMastery: false,
+  fetchEntry: false,
+  fetchTrash: false,
+};
+
 interface CachedRead {
   version: number;
   /** When it was stored. */
@@ -68,15 +96,22 @@ export function withCachedReads(api: AppApi, options: CachedReadsOptions): AppAp
     void store.kv.put(keyFor(name, args), record).catch(() => undefined);
   };
 
-  const recall = async <T>(name: string, args: unknown[], dayScoped: boolean): Promise<T | null> => {
+  const recall = async <T>(
+    name: string,
+    args: unknown[],
+    dayScoped: boolean,
+    maxAge: number = MAX_AGE_MS,
+  ): Promise<T | null> => {
     const record = await store.kv.get<CachedRead>(keyFor(name, args)).catch(() => null);
     if (record === null || record.version !== READ_CACHE_VERSION) return null;
-    if (dayScoped ? record.day !== localDay(now()) : now() - record.at > MAX_AGE_MS) return null;
+    if (dayScoped && record.day !== localDay(now())) return null;
+    if (now() - record.at > maxAge) return null;
     return record.value as T;
   };
 
-  const read = <T>(name: string, args: unknown[], dayScoped: boolean, run: () => Promise<T>): Promise<T> =>
-    run()
+  const read = <T>(name: string, args: unknown[], run: () => Promise<T>): Promise<T> => {
+    const dayScoped = READS[name] ?? true;
+    return run()
       .then((value) => {
         keep(name, args, value);
         return value;
@@ -87,22 +122,32 @@ export function withCachedReads(api: AppApi, options: CachedReadsOptions): AppAp
         if (remembered === null) throw error;
         return remembered;
       });
+  };
 
   return {
     ...api,
-    fetchSettings: () => read('fetchSettings', [], true, () => api.fetchSettings()),
-    fetchScheduler: () => read('fetchScheduler', [], true, () => api.fetchScheduler()),
+    peek: <T>(method: string, args: unknown[] = []): Promise<T | null> => {
+      const dayScoped = READS[method];
+      if (dayScoped === undefined) return Promise.resolve(null);
+      return recall<T>(method, args, dayScoped, PEEK_MAX_AGE_MS);
+    },
+    fetchSettings: () => read('fetchSettings', [], () => api.fetchSettings()),
+    fetchScheduler: () => read('fetchScheduler', [], () => api.fetchScheduler()),
     fetchSimulation: (retention?: number) =>
-      read('fetchSimulation', [retention ?? null], true, () => api.fetchSimulation(retention)),
-    fetchAnalytics: () => read('fetchAnalytics', [], true, () => api.fetchAnalytics()),
-    fetchWeakWords: () => read('fetchWeakWords', [], true, () => api.fetchWeakWords()),
-    fetchPlan: () => read('fetchPlan', [], true, () => api.fetchPlan()),
-    fetchReviewDays: (from, to) => read('fetchReviewDays', [from, to], true, () => api.fetchReviewDays(from, to)),
-    fetchLibrary: () => read('fetchLibrary', [], false, () => api.fetchLibrary()),
-    fetchPracticeHistory: (since) =>
-      read('fetchPracticeHistory', [since], false, () => api.fetchPracticeHistory(since)),
-    fetchPracticeMastery: (id) => read('fetchPracticeMastery', [id], false, () => api.fetchPracticeMastery(id)),
-    fetchEntry: (id) => read('fetchEntry', [id], false, () => api.fetchEntry(id)),
-    fetchTrash: () => read('fetchTrash', [], false, () => api.fetchTrash()),
+      read('fetchSimulation', [retention ?? null], () => api.fetchSimulation(retention)),
+    fetchAnalytics: () => read('fetchAnalytics', [], () => api.fetchAnalytics()),
+    fetchWeakWords: () => read('fetchWeakWords', [], () => api.fetchWeakWords()),
+    fetchPlan: () => read('fetchPlan', [], () => api.fetchPlan()),
+    fetchReviewDays: (from, to) => read('fetchReviewDays', [from, to], () => api.fetchReviewDays(from, to)),
+    fetchLeague: () => read('fetchLeague', [], () => api.fetchLeague()),
+    fetchFriends: () => read('fetchFriends', [], () => api.fetchFriends()),
+    fetchShop: () => read('fetchShop', [], () => api.fetchShop()),
+    fetchCollection: () => read('fetchCollection', [], () => api.fetchCollection()),
+    fetchProfile: (nickname) => read('fetchProfile', [nickname], () => api.fetchProfile(nickname)),
+    fetchLibrary: () => read('fetchLibrary', [], () => api.fetchLibrary()),
+    fetchPracticeHistory: (since) => read('fetchPracticeHistory', [since], () => api.fetchPracticeHistory(since)),
+    fetchPracticeMastery: (id) => read('fetchPracticeMastery', [id], () => api.fetchPracticeMastery(id)),
+    fetchEntry: (id) => read('fetchEntry', [id], () => api.fetchEntry(id)),
+    fetchTrash: () => read('fetchTrash', [], () => api.fetchTrash()),
   };
 }

@@ -10,10 +10,10 @@ import { useApp, useUiLanguage } from '../app-context.js';
 import { CardArt, PetArt, frameRing, rarityBorder } from '../components/Collectibles.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SkeletonPage } from '../components/Skeleton.js';
+import { RefreshBar, SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_PRIMARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { ApiError } from '../lib/api-client.js';
 import { fetchGameShared } from '../lib/game-state.js';
 import { itemName, rarityName } from '../lib/game-text.js';
@@ -101,7 +101,7 @@ function blockedText(language: UiLanguage, blocked: string | null): string | nul
 export function ShopPage() {
   const { api, toasts } = useApp();
   const language = useUiLanguage();
-  const shop = useRemote(api.fetchShop, 'Could not load the shop.');
+  const shop = useRemote(api.fetchShop, 'Could not load the shop.', { peek: peekRead(api, 'fetchShop') });
   const clock = useClock();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -121,6 +121,7 @@ export function ShopPage() {
   const data = shop.status === 'ready' ? shop.data : null;
   return (
     <div className={`${PAGE} mx-auto max-w-4xl`}>
+      <RefreshBar active={shop.refreshing} />
       <PageHeader
         title={pick(language, 'Shop', 'Cửa hàng')}
         description={pick(

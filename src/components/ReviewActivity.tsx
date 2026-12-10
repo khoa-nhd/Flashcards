@@ -1,7 +1,7 @@
 import type { AnalyticsResponse } from '../../shared/api.js';
 import { STUDY_MODE_LABELS } from '../../shared/study-modes.js';
 import { useApp } from '../app-context.js';
-import { useRemote, type Remote } from '../hooks/useRemote.js';
+import { peekRead, useRemote, type Remote } from '../hooks/useRemote.js';
 import { ROUTES } from '../lib/router.js';
 import { BarChart } from './BarChart.js';
 import { CONFIDENCE_LABELS } from './ConfidencePrompt.js';
@@ -82,9 +82,9 @@ function Practice({ data }: { data: AnalyticsResponse }) {
 }
 
 /** Review activity is loaded by the page that shows it, so its Refresh can re-read it. */
-export function useReviewActivity(): Remote<AnalyticsResponse> & { reload(): void } {
+export function useReviewActivity(): Remote<AnalyticsResponse> & { reload(): void; refreshing: boolean } {
   const { api } = useApp();
-  return useRemote(api.fetchAnalytics, LOAD_FAILED);
+  return useRemote(api.fetchAnalytics, LOAD_FAILED, { peek: peekRead(api, 'fetchAnalytics') });
 }
 
 function Unavailable({ activity }: { activity: Remote<AnalyticsResponse> & { reload(): void } }) {

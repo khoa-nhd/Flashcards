@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon.js';
 import { TierBadge } from '../components/League.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SkeletonPage } from '../components/Skeleton.js';
+import { RefreshBar, SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import {
   BUTTON_DANGER,
@@ -25,7 +25,7 @@ import {
   PAGE,
   SECTION_TITLE,
 } from '../components/ui.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { ApiError } from '../lib/api-client.js';
 import { badgeName, itemName, leagueName, tierName } from '../lib/game-text.js';
 import { CardArt, PetArt, frameRing } from '../components/Collectibles.js';
@@ -274,11 +274,12 @@ export function ProfilePage() {
   const location = useLocation();
   const nickname = location.query.get('u');
   const load = useCallback(() => api.fetchProfile(nickname), [api, nickname]);
-  const profile = useRemote(load, 'Could not load the profile.');
+  const profile = useRemote(load, 'Could not load the profile.', { peek: peekRead(api, 'fetchProfile', [nickname]) });
 
   const data = profile.status === 'ready' ? profile.data : null;
   return (
     <div className={`${PAGE} mx-auto max-w-3xl`}>
+      <RefreshBar active={profile.refreshing} />
       <PageHeader title={pick(language, 'Profile', 'Hồ sơ')} />
       {profile.status === 'loading' ? (
         <SkeletonPage kind="detail" label={pick(language, 'Loading…', 'Đang tải…')} />

@@ -6,6 +6,7 @@ import { useApp, useSettings, useUiLanguage, useVocabulary, useTrueMastery } fro
 import { BarChart } from '../components/BarChart.js';
 import { MasteryPill, StrengthPill, StatusBadge, formatDate } from '../components/badges.js';
 import { GoalForm } from '../components/GoalSection.js';
+import { RefreshBar } from '../components/Skeleton.js';
 import { GoalProgress, goalTargetText, hasGoal, useDayPlan } from '../components/GoalStatus.js';
 import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
@@ -157,6 +158,7 @@ export function DashboardPage() {
 
   return (
     <div className={PAGE}>
+      <RefreshBar active={activity.refreshing || plan.refreshing} />
       <PageHeader
         title={pick(language, 'Dashboard', 'Tổng quan')}
         description={

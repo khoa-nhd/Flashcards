@@ -12,10 +12,10 @@ import { CardArt, PetArt, rarityBorder } from '../components/Collectibles.js';
 import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SkeletonPage } from '../components/Skeleton.js';
+import { RefreshBar, SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
-import { useRemote } from '../hooks/useRemote.js';
+import { peekRead, useRemote } from '../hooks/useRemote.js';
 import { ApiError } from '../lib/api-client.js';
 import { fetchGameShared } from '../lib/game-state.js';
 import { itemName } from '../lib/game-text.js';
@@ -317,11 +317,12 @@ function Cards({ data, language }: { data: CollectionResponse; language: UiLangu
 export function CollectionPage() {
   const { api } = useApp();
   const language = useUiLanguage();
-  const collection = useRemote(api.fetchCollection, 'Could not load your collection.');
+  const collection = useRemote(api.fetchCollection, 'Could not load your collection.', { peek: peekRead(api, 'fetchCollection') });
   const data = collection.status === 'ready' ? collection.data : null;
   const hasPet = data !== null && data.owned.some((id) => itemById(id)?.kind === 'pet');
   return (
     <div className={`${PAGE} mx-auto max-w-4xl`}>
+      <RefreshBar active={collection.refreshing} />
       <PageHeader
         title={pick(language, 'Companions and cards', 'Kho đồ')}
         description={pick(
