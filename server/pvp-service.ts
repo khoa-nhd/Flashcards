@@ -199,6 +199,8 @@ export interface PvpServiceOptions {
   leadingPet: () => Promise<string | null>;
   /** Gives the account its nickname if it has none yet: what the other player sees. */
   ensureProfile?: () => Promise<unknown>;
+  /** Keeps work running after the reply is sent (`waitUntil` on Vercel); by default it just runs on. */
+  defer?: (work: Promise<unknown>) => void;
   now?: () => Date;
   newId?: () => string;
   random?: () => number;
@@ -223,6 +225,11 @@ export class PvpService {
     this.now = options.now ?? (() => new Date());
     this.newId = options.newId ?? randomUUID;
     this.random = options.random ?? Math.random;
+  }
+
+  private defer(work: Promise<unknown>): void {
+    if (this.options.defer !== undefined) this.options.defer(work);
+    else void work;
   }
 
   private season(): string {
@@ -485,23 +492,31 @@ export class PvpService {
       if (!ok) continue;
       // One's own word: a practice answer, which earns as practice does and never moves its schedule.
       if (own && sealed.vocabularyId !== null) {
-        try {
-          await this.options.repository.recordPractice({
-            id: sealed.vocabularyId,
-            requestId: requestIdFor(id, index, loaded.side),
-            sessionId: null,
-            mode: 'recognition',
-            correct,
-            grading: 'auto',
-            submitted: question.options[choice] ?? null,
-            reviewedOn: calendarDateInTimeZone(new Date(now), this.options.timeZone),
-            durationMs: Math.max(0, now - current[loaded.side].shownAt),
-            confidence: null,
-          });
-        } catch (error) {
-          // The duel goes on; the practice record is what is lost, and the log says so.
-          console.error(`Saving a duel answer as practice failed: ${error instanceof Error ? error.name : 'unknown'}`);
-        }
+        const vocabularyId = sealed.vocabularyId;
+        const shownAt = current[loaded.side].shownAt;
+        const submitted = question.options[choice] ?? null;
+        // After the reply: the practice record is a long chain of queries the player need not wait for.
+        this.defer(
+          (async () => {
+            try {
+              await this.options.repository.recordPractice({
+                id: vocabularyId,
+                requestId: requestIdFor(id, index, loaded.side),
+                sessionId: null,
+                mode: 'recognition',
+                correct,
+                grading: 'auto',
+                submitted,
+                reviewedOn: calendarDateInTimeZone(new Date(now), this.options.timeZone),
+                durationMs: Math.max(0, now - shownAt),
+                confidence: null,
+              });
+            } catch (error) {
+              // The duel goes on; the practice record is what is lost, and the log says so.
+              console.error(`Saving a duel answer as practice failed: ${error instanceof Error ? error.name : 'unknown'}`);
+            }
+          })(),
+        );
       }
       const settled = state.finished ? await this.settle(id) : null;
       return this.render(settled ?? { ...loaded, match: { ...loaded.match, version: loaded.match.version + 1 }, state }, {
