@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
+  "regions": ["syd1"],
   "rewrites": [
     {
       "source": "/api/(.*)",

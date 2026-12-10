@@ -119,6 +119,8 @@ db.nexrcrliyxtelxkujphe.supabase.co
 
 Supabase's direct database hostname resolves to an AWS Sydney address, which strongly indicates project region `ap-southeast-2`. This is **inferred, not confirmed**. Confirm at **Supabase Dashboard → Project Settings → Infrastructure → Region** before changing Vercel regions; moving the function to the wrong continent would make latency worse.
 
+**Confirmed 2026-12-10 by the owner: the Supabase region is Sydney (`ap-southeast-2`).** `vercel.json` now has `"regions": ["syd1"]`. Before/after medians of `GET /api/pvp` are still to be recorded here after the deploy (the `x-vercel-id` header should contain `::syd1`; expect the median to drop by at least 40%).
+
 Independent confirmation: `GET https://nexrcrliyxtelxkujphe.supabase.co/rest/v1/` returned `401` with `CF-RAY: …-HKG` and `Server: cloudflare`, TTFB 1.212 s. The REST edge is Hong Kong, but the database behind it is the origin that matters for query latency.
 
 ### 2.4 Local build measurements
