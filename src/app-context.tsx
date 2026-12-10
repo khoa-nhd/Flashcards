@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import type { AppApi } from './lib/api-client.js';
+import type { AuthClient } from './lib/auth.js';
 import { createCountingPreference, type CountingPreference } from './lib/counting-preference.js';
 import { createLibraryStore, type LibraryState, type LibraryStore } from './lib/library-store.js';
 import { createSender } from './lib/offline/send.js';
@@ -41,6 +42,8 @@ export interface AppServices {
    */
   counting: CountingPreference;
   toasts: ToastStore;
+  /** Follows a duel's row live (Realtime); where there is none it says `off` and the page asks the server instead. */
+  liveMatch: AuthClient['subscribeMatch'];
   /** `null` with the built-in sample words, which need no account. */
   account: AccountControls | null;
   /**
@@ -74,6 +77,8 @@ export interface AppServiceOptions {
   accountId?: string;
   /** This device's durable storage. Without one, everything is kept in memory only. */
   store?: LocalStore;
+  /** How a duel is followed live: the account's Realtime connection, where there is one. */
+  liveMatch?: AuthClient['subscribeMatch'];
 }
 
 /**
@@ -145,6 +150,12 @@ export function createAppServices(
     settings,
     counting,
     toasts: createToastStore(),
+    liveMatch:
+      options.liveMatch ??
+      ((_id, _onRow, onStatus) => {
+        onStatus('off');
+        return () => undefined;
+      }),
     account,
     ensureReviewSession,
     library,

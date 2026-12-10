@@ -2,6 +2,8 @@
  * Accounts as the rest of the app sees them. The implementation that talks to
  * Supabase lives in supabase-auth.ts; nothing else imports the SDK.
  */
+import type { LiveRow } from '../../shared/pvp-live.js';
+
 export interface AuthUser {
   id: string;
   email: string | null;
@@ -53,6 +55,12 @@ export interface AuthClient {
   sendPasswordReset(email: string): Promise<void>;
   /** Sets a new password for the signed-in user (the last step of a reset). */
   setPassword(password: string): Promise<void>;
+  /**
+   * Follows one duel's row over Realtime: `onRow` for each change, `onStatus`
+   * with whether the channel is up. Returns the way to stop; without Realtime
+   * it reports `off` at once and does nothing else.
+   */
+  subscribeMatch(id: string, onRow: (row: LiveRow) => void, onStatus: (status: 'live' | 'off') => void): () => void;
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
