@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { PracticeResponse } from '../../shared/api.js';
 import { useVocabulary } from '../app-context.js';
+import { pressProps } from '../lib/press.js';
 import {
   PRACTICE_MASTERY_MAX,
   STUDY_MODE_LABELS,
@@ -120,7 +121,7 @@ function Recognition({ word, choices, verdict, given, onAnswer }: PracticeCardPr
               disabled={answered}
               aria-keyshortcuts={String(index + 1)}
               aria-pressed={option.id === chosen}
-              onClick={() => onAnswer({ kind: 'choice', selectedId: option.id })}
+              {...pressProps(() => onAnswer({ kind: 'choice', selectedId: option.id }))}
               className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2 text-left text-sm font-medium transition disabled:cursor-default ${
                 right
                   ? 'border-good bg-good-soft text-good-ink'

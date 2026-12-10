@@ -1,4 +1,5 @@
 import type { ReviewAction } from '../../shared/review-logic.js';
+import { pressProps } from '../lib/press.js';
 
 export interface ReviewControlsProps {
   /** False until the card is flipped. An earlier answer on its way never disables these. */
@@ -47,10 +48,10 @@ export function ReviewControls({ enabled, onGrade, onBlocked }: ReviewControlsPr
           // aria-disabled (not disabled) keeps focus and key events alive while the button is inert.
           aria-disabled={!enabled}
           aria-keyshortcuts={shortcut}
-          onClick={() => {
+          {...pressProps(() => {
             if (enabled) onGrade(action);
             else onBlocked();
-          }}
+          })}
           className={`flex h-12 sm:h-14 items-center justify-center gap-1.5 sm:gap-2 rounded-lg sm:rounded-xl border text-[0.875rem] sm:text-[0.9375rem] font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,transform] duration-150 ${tone} ${
             enabled ? 'cursor-pointer active:scale-[0.98]' : 'cursor-not-allowed opacity-45'
           }`}

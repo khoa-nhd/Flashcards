@@ -18,6 +18,7 @@ import { Spinner } from '../components/Spinner.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
 import { ApiError } from '../lib/api-client.js';
+import { pressProps } from '../lib/press.js';
 import { fetchGameShared } from '../lib/game-state.js';
 import { pick, type UiLanguage } from '../lib/i18n.js';
 import { ROUTES, buildHref, navigate, useLocation } from '../lib/router.js';
@@ -310,13 +311,7 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
                 type="button"
                 disabled={sending || locked}
                 aria-pressed={chosen === at}
-                // Pressing answers at once; a click that follows a press (detail > 0) is the same gesture, and only the keyboard's (detail 0) answers here.
-                onPointerDown={(event) => {
-                  if (event.button === 0) void choose(at);
-                }}
-                onClick={(event) => {
-                  if (event.detail === 0) void choose(at);
-                }}
+                {...pressProps(() => void choose(at))}
                 className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-[0.9375rem] font-medium text-ink transition-colors hover:border-accent/60 active:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent-soft disabled:opacity-50 disabled:aria-pressed:opacity-100"
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs text-faint max-sm:hidden">{at + 1}</span>
