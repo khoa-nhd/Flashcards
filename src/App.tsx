@@ -12,6 +12,7 @@ import { BUTTON_PRIMARY } from './components/ui.js';
 import { ApiError, appApi, createAppApi, fetchAppConfig, type ApiAuth, type AppApi } from './lib/api-client.js';
 import type { AuthClient } from './lib/auth.js';
 import { createLocalStore, createMemoryStore } from './lib/offline/storage.js';
+import { PAGE_LOADERS, registerPageData } from './lib/prefetch.js';
 import { ROUTES, closeWord, matchRoute, useLocation, wordInQuery, type RouteKey } from './lib/router.js';
 import type { SettingsStore } from './lib/settings.js';
 // A visit starts on the dashboard, or in a review session; those two are in the first
@@ -19,34 +20,28 @@ import type { SettingsStore } from './lib/settings.js';
 import { DashboardPage } from './pages/DashboardPage.js';
 import { ReviewPage } from './pages/ReviewPage.js';
 
-const AddPage = lazy(() => import('./pages/AddPage.js').then((module) => ({ default: module.AddPage })));
-const AchievementsPage = lazy(() =>
-  import('./pages/AchievementsPage.js').then((module) => ({ default: module.AchievementsPage })),
-);
-const AdminPage = lazy(() => import('./pages/AdminPage.js').then((module) => ({ default: module.AdminPage })));
-const BankPage = lazy(() => import('./pages/BankPage.js').then((module) => ({ default: module.BankPage })));
-const BossPage = lazy(() => import('./pages/BossPage.js').then((module) => ({ default: module.BossPage })));
-const CalendarPage = lazy(() => import('./pages/CalendarPage.js').then((module) => ({ default: module.CalendarPage })));
-const ChatPage = lazy(() => import('./pages/ChatPage.js').then((module) => ({ default: module.ChatPage })));
-const ChestsPage = lazy(() => import('./pages/ChestsPage.js').then((module) => ({ default: module.ChestsPage })));
-const CollectionPage = lazy(() =>
-  import('./pages/CollectionPage.js').then((module) => ({ default: module.CollectionPage })),
-);
-const CollectionsPage = lazy(() =>
-  import('./pages/CollectionsPage.js').then((module) => ({ default: module.CollectionsPage })),
-);
-const FriendsPage = lazy(() => import('./pages/FriendsPage.js').then((module) => ({ default: module.FriendsPage })));
-const HelpPage = lazy(() => import('./pages/HelpPage.js').then((module) => ({ default: module.HelpPage })));
-const ImportPage = lazy(() => import('./pages/ImportPage.js').then((module) => ({ default: module.ImportPage })));
-const InsightsPage = lazy(() => import('./pages/InsightsPage.js').then((module) => ({ default: module.InsightsPage })));
-const LeaguePage = lazy(() => import('./pages/LeaguePage.js').then((module) => ({ default: module.LeaguePage })));
-const PlayPage = lazy(() => import('./pages/PlayPage.js').then((module) => ({ default: module.PlayPage })));
-const PracticePage = lazy(() => import('./pages/PracticePage.js').then((module) => ({ default: module.PracticePage })));
-const ProfilePage = lazy(() => import('./pages/ProfilePage.js').then((module) => ({ default: module.ProfilePage })));
-const PvpPage = lazy(() => import('./pages/PvpPage.js').then((module) => ({ default: module.PvpPage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage.js').then((module) => ({ default: module.SettingsPage })));
-const ShopPage = lazy(() => import('./pages/ShopPage.js').then((module) => ({ default: module.ShopPage })));
-const WeakWordsPage = lazy(() => import('./pages/WeakWordsPage.js').then((module) => ({ default: module.WeakWordsPage })));
+const AddPage = lazy(() => PAGE_LOADERS.add().then((module) => ({ default: module.AddPage })));
+const AchievementsPage = lazy(() => PAGE_LOADERS.achievements().then((module) => ({ default: module.AchievementsPage })));
+const AdminPage = lazy(() => PAGE_LOADERS.admin().then((module) => ({ default: module.AdminPage })));
+const BankPage = lazy(() => PAGE_LOADERS.bank().then((module) => ({ default: module.BankPage })));
+const BossPage = lazy(() => PAGE_LOADERS.boss().then((module) => ({ default: module.BossPage })));
+const CalendarPage = lazy(() => PAGE_LOADERS.calendar().then((module) => ({ default: module.CalendarPage })));
+const ChatPage = lazy(() => PAGE_LOADERS.chat().then((module) => ({ default: module.ChatPage })));
+const ChestsPage = lazy(() => PAGE_LOADERS.chests().then((module) => ({ default: module.ChestsPage })));
+const CollectionPage = lazy(() => PAGE_LOADERS.collection().then((module) => ({ default: module.CollectionPage })));
+const CollectionsPage = lazy(() => PAGE_LOADERS.collections().then((module) => ({ default: module.CollectionsPage })));
+const FriendsPage = lazy(() => PAGE_LOADERS.friends().then((module) => ({ default: module.FriendsPage })));
+const HelpPage = lazy(() => PAGE_LOADERS.help().then((module) => ({ default: module.HelpPage })));
+const ImportPage = lazy(() => PAGE_LOADERS.import().then((module) => ({ default: module.ImportPage })));
+const InsightsPage = lazy(() => PAGE_LOADERS.insights().then((module) => ({ default: module.InsightsPage })));
+const LeaguePage = lazy(() => PAGE_LOADERS.league().then((module) => ({ default: module.LeaguePage })));
+const PlayPage = lazy(() => PAGE_LOADERS.play().then((module) => ({ default: module.PlayPage })));
+const PracticePage = lazy(() => PAGE_LOADERS.practice().then((module) => ({ default: module.PracticePage })));
+const ProfilePage = lazy(() => PAGE_LOADERS.profile().then((module) => ({ default: module.ProfilePage })));
+const PvpPage = lazy(() => PAGE_LOADERS.pvp().then((module) => ({ default: module.PvpPage })));
+const SettingsPage = lazy(() => PAGE_LOADERS.settings().then((module) => ({ default: module.SettingsPage })));
+const ShopPage = lazy(() => PAGE_LOADERS.shop().then((module) => ({ default: module.ShopPage })));
+const WeakWordsPage = lazy(() => PAGE_LOADERS.weak().then((module) => ({ default: module.WeakWordsPage })));
 
 const PAGES: Record<RouteKey, { title: string; render: () => ReactNode }> = {
   dashboard: { title: 'Dashboard', render: () => <DashboardPage /> },
@@ -281,11 +276,23 @@ function Workspace({
 }
 
 function Root() {
-  const { vocabulary, account } = useApp();
+  const { vocabulary, account, api } = useApp();
   const location = useLocation();
   const route = matchRoute(location.pathname);
   const vocab = useSyncExternalStore(vocabulary.subscribe, vocabulary.getState);
   const { reduceMotion } = useSettings();
+
+  // What hovering a link starts reading for each page: the same reads the page makes, so they are kept for it.
+  useEffect(() => {
+    registerPageData('dashboard', () => api.fetchAnalytics());
+    registerPageData('insights', () => api.fetchAnalytics());
+    registerPageData('weak', () => api.fetchWeakWords());
+    registerPageData('league', () => api.fetchLeague());
+    registerPageData('friends', () => api.fetchFriends());
+    registerPageData('shop', () => api.fetchShop());
+    registerPageData('collection', () => api.fetchCollection());
+    registerPageData('profile', () => api.fetchProfile(null));
+  }, [api]);
 
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = String(reduceMotion);
