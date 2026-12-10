@@ -10,6 +10,7 @@ import { AddWordActions } from '../components/AddWordActions.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
 import { Icon } from '../components/Icon.js';
 import { Markdown } from '../components/Markdown.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { ThinkingIndicator } from '../components/ThinkingIndicator.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../components/ui.js';
@@ -439,9 +440,7 @@ export function ChatPage() {
               )}
             </div>
           ) : conversations === null ? (
-            <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
-              <Spinner /> Loading conversations…
-            </p>
+            <SkeletonPage kind="list" label="Loading conversations…" />
           ) : shown.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-muted">No conversations yet. Press New to start one.</p>
           ) : (
@@ -505,9 +504,7 @@ export function ChatPage() {
           {!threadOpen ? (
             <Intro mode={mode} />
           ) : loaded === null ? (
-            <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
-              <Spinner /> Loading conversation…
-            </p>
+            <SkeletonPage kind="detail" label="Loading conversation…" />
           ) : loaded.error !== null ? (
             <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
               {loaded.error}

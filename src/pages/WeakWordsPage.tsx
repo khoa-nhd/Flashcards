@@ -5,7 +5,7 @@ import { MasteryPill, StrengthPill } from '../components/badges.js';
 import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { Spinner } from '../components/Spinner.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, PAGE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
 import { ROUTES, buildHref, openWord } from '../lib/router.js';
@@ -149,10 +149,7 @@ export function WeakWordsPage() {
       />
 
       {weak.status === 'loading' && (
-        <p role="status" className="flex items-center gap-3 text-muted">
-          <Spinner className="size-5" />
-          Loading your weak words…
-        </p>
+        <SkeletonPage kind="list" label="Loading your weak words…" />
       )}
 
       {weak.status === 'failed' && (

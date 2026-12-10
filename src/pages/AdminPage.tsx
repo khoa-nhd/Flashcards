@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { AdminReport, GameEvents } from '../../shared/api.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_GHOST, BUTTON_SECONDARY, CARD, HELP, PAGE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
@@ -114,9 +115,7 @@ export function AdminPage() {
       />
       {admin.status === 'ready' && <Events language={language} />}
       {admin.status === 'loading' ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-        </p>
+        <SkeletonPage kind="list" label={pick(language, 'Loading…', 'Đang tải…')} />
       ) : admin.status === 'failed' ? (
         <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           {admin.error}

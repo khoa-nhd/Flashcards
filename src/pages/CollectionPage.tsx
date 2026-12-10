@@ -12,6 +12,7 @@ import { CardArt, PetArt, rarityBorder } from '../components/Collectibles.js';
 import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
@@ -344,9 +345,7 @@ export function CollectionPage() {
         }
       />
       {collection.status === 'loading' ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-        </p>
+        <SkeletonPage kind="cards" label={pick(language, 'Loading…', 'Đang tải…')} />
       ) : collection.status === 'failed' ? (
         <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           {collection.error}

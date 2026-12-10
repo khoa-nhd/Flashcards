@@ -12,6 +12,7 @@ import { Icon } from './Icon.js';
 import { PracticeMastery } from './PracticeMastery.js';
 import { TrueMasteryDetail } from './TrueMasteryDetail.js';
 import type { PracticeAnswer } from '../../shared/true-mastery.js';
+import { SkeletonPage } from './Skeleton.js';
 import { Spinner } from './Spinner.js';
 import { WordExtras } from './WordExtras.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT, TEXTAREA } from './ui.js';
@@ -349,9 +350,7 @@ export function WordDetailPanel({ entryId, onClose }: WordDetailPanelProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
           {entry === null && checking && !savingNew && (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted">
-              <Spinner /> Loading the word…
-            </p>
+            <SkeletonPage kind="detail" label="Loading the word…" />
           )}
           {entry === null && !checking && !savingNew && (
             <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">

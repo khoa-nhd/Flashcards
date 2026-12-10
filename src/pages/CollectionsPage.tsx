@@ -4,7 +4,7 @@ import { useApp, useLibrary, useVocabulary } from '../app-context.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { Spinner } from '../components/Spinner.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, INPUT, PAGE } from '../components/ui.js';
 import { ApiError } from '../lib/api-client.js';
 import { count } from '../lib/format.js';
@@ -86,10 +86,7 @@ export function CollectionsPage() {
       />
 
       {(state.status === 'idle' || state.status === 'loading') && (
-        <p role="status" className="flex items-center gap-3 text-muted">
-          <Spinner className="size-5" />
-          Loading your collections…
-        </p>
+        <SkeletonPage kind="cards" label="Loading your collections…" />
       )}
 
       {state.status === 'error' && (

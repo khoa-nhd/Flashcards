@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon.js';
 import { TierBadge } from '../components/League.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import {
   BUTTON_DANGER,
@@ -280,9 +281,7 @@ export function ProfilePage() {
     <div className={`${PAGE} mx-auto max-w-3xl`}>
       <PageHeader title={pick(language, 'Profile', 'Hồ sơ')} />
       {profile.status === 'loading' ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-        </p>
+        <SkeletonPage kind="detail" label={pick(language, 'Loading…', 'Đang tải…')} />
       ) : profile.status === 'failed' ? (
         <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           {profile.error}

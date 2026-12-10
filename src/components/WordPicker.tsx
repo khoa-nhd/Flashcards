@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VocabularyEntry } from '../../shared/api.js';
 import { useLibrary, useUiLanguage, useVocabulary } from '../app-context.js';
 import { MasteryPill, StrengthPill } from './badges.js';
-import { Spinner } from './Spinner.js';
+import { SkeletonPage } from './Skeleton.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, INPUT } from './ui.js';
 
 /** How many words the list shows at a time; the rest arrive as it is scrolled past. */
@@ -161,9 +161,8 @@ export function WordPicker({ initialIds, onStart, onClose }: WordPickerProps) {
 
       <div className={`${CARD} min-h-0 flex-1 overflow-y-auto`}>
         {status === 'loading' || status === 'idle' ? (
-          <div role="status" className="flex items-center justify-center gap-3 p-6 text-muted">
-            <Spinner className="size-5" />
-            Loading your vocabulary…
+          <div className="p-4">
+            <SkeletonPage kind="list" label="Loading your vocabulary…" />
           </div>
         ) : status === 'error' ? (
           <p role="alert" className="p-6 text-center text-muted">

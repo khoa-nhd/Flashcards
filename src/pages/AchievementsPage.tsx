@@ -10,6 +10,7 @@ import { CHECKIN_XP } from '../../shared/gamification/streak.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_PRIMARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { ApiError } from '../lib/api-client.js';
@@ -202,9 +203,7 @@ export function AchievementsPage() {
               {game.error}
             </p>
           ) : (
-            <p className="flex items-center gap-2 text-sm text-muted">
-              <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-            </p>
+            <SkeletonPage kind="cards" label={pick(language, 'Loading…', 'Đang tải…')} />
           )
         ) : !data.available ? (
           <p className={`${CARD} p-5 text-sm text-muted`}>{data.reason}</p>

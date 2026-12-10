@@ -13,6 +13,7 @@ import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
 import { TierBadge } from '../components/League.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
@@ -258,9 +259,7 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
   if (error !== null) return <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">{error}</p>;
   if (match === null) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted">
-        <Spinner /> {pick(language, 'Loading the match…', 'Đang tải trận đấu…')}
-      </p>
+      <SkeletonPage kind="detail" label={pick(language, 'Loading the match…', 'Đang tải trận đấu…')} />
     );
   }
   // Over by a live row, with the result still to come from the server.
@@ -529,9 +528,7 @@ export function PvpPage() {
       {matchId !== null ? (
         <Match key={matchId} id={matchId} language={language} />
       ) : lobby.status === 'loading' ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-        </p>
+        <SkeletonPage kind="detail" label={pick(language, 'Loading…', 'Đang tải…')} />
       ) : lobby.status === 'failed' ? (
         <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           {lobby.error}

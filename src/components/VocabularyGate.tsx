@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useApp } from '../app-context.js';
 import type { VocabularyState } from '../lib/vocabulary-store.js';
-import { Spinner } from './Spinner.js';
+import { SkeletonPage } from './Skeleton.js';
 import { BUTTON_PRIMARY } from './ui.js';
 
 /**
@@ -13,10 +13,7 @@ export function VocabularyGate({ state, children }: { state: VocabularyState; ch
 
   if (state.status === 'idle' || state.status === 'loading') {
     return (
-      <p role="status" className="flex items-center justify-center gap-3 py-20 text-muted">
-        <Spinner className="size-5" />
-        Loading your vocabulary…
-      </p>
+      <SkeletonPage kind="list" label="Loading your vocabulary…" />
     );
   }
 

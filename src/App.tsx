@@ -4,6 +4,7 @@ import { AppProvider, createAppServices, useApp, useSettings, type AccountContro
 import { AppShell } from './components/AppShell.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { Link } from './components/Link.js';
+import { SkeletonPage } from './components/Skeleton.js';
 import { Spinner } from './components/Spinner.js';
 import { Toasts } from './components/Toasts.js';
 import { WordDetailPanel } from './components/WordDetailPanel.js';
@@ -315,8 +316,8 @@ function Root() {
           // The page's own code may still be on its way; the shell stays, only the page area waits.
           <Suspense
             fallback={
-              <div className="flex h-full items-center justify-center">
-                <Spinner className="size-6" />
+              <div className="mx-auto w-full max-w-3xl p-6">
+                <SkeletonPage kind="list" label="Loading" />
               </div>
             }
           >

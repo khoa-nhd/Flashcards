@@ -15,7 +15,7 @@ import {
   type Rarity,
 } from '../../shared/gacha.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { Spinner } from '../components/Spinner.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { BUTTON_GHOST, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { ApiError } from '../lib/api-client.js';
@@ -194,9 +194,7 @@ export function ChestsPage() {
       )}
 
       {state === null && error === null && (
-        <p role="status" className="flex items-center gap-3 text-sm text-muted">
-          <Spinner className="size-4" /> {pick(language, 'Opening the chest room…', 'Đang mở phòng kho…')}
-        </p>
+        <SkeletonPage kind="cards" label={pick(language, 'Opening the chest room…', 'Đang mở phòng kho…')} />
       )}
 
       {state !== null && (

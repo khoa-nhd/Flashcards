@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon.js';
 import { TierBadge, timeLeft } from '../components/League.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { Spinner } from '../components/Spinner.js';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, HELP, INPUT, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
@@ -409,9 +410,7 @@ export function FriendsPage() {
           />
         )}
         {friends.status === 'loading' ? (
-          <p className="flex items-center gap-2 text-sm text-muted">
-            <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-          </p>
+          <SkeletonPage kind="list" label={pick(language, 'Loading…', 'Đang tải…')} />
         ) : friends.status === 'failed' ? (
           <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
             {friends.error}

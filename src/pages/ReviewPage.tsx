@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
 import { ReviewScreen } from '../components/ReviewScreen.js';
 import { ShortcutHelp } from '../components/ShortcutHelp.js';
-import { Spinner } from '../components/Spinner.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { WordPicker } from '../components/WordPicker.js';
 import { pick } from '../lib/i18n.js';
 import { EVERYTHING_LABEL, FOCUS_TEXT, SELECT_TEXT, SELECT_VALUE, scopeFromQuery } from '../lib/review-focus.js';
@@ -203,9 +203,8 @@ export function ReviewPage() {
     );
   } else if (status === 'loading') {
     content = (
-      <div role="status" className="flex h-full items-center justify-center gap-3 text-muted">
-        <Spinner className="size-5" />
-        Loading your review queue…
+      <div className="mx-auto w-full max-w-xl p-6">
+        <SkeletonPage kind="detail" label="Loading your review queue…" />
       </div>
     );
   } else if (status === 'error' && error?.kind === 'load') {

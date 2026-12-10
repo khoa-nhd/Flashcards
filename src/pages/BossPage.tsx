@@ -8,7 +8,7 @@ import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
 import { Link } from '../components/Link.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { Spinner } from '../components/Spinner.js';
+import { SkeletonPage } from '../components/Skeleton.js';
 import { BUTTON_PRIMARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { useRemote } from '../hooks/useRemote.js';
 import { BOSS_XP, STARDUST } from '../../shared/gamification/economy.js';
@@ -32,9 +32,7 @@ export function BossPage() {
         )}
       />
       {boss.status === 'loading' ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> {pick(language, 'Loading…', 'Đang tải…')}
-        </p>
+        <SkeletonPage kind="detail" label={pick(language, 'Loading…', 'Đang tải…')} />
       ) : boss.status === 'failed' ? (
         <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           {boss.error}
