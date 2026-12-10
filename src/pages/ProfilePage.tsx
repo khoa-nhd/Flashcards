@@ -209,7 +209,7 @@ function Actions({
   const [busy, setBusy] = useState<string | null>(null);
   // Follow and unfollow show their result at once; it falls back by itself if the server refuses.
   const [following, setFollowing] = useOptimistic(profile.following);
-  const [, startAction] = useTransition();
+  const [acting, startAction] = useTransition();
   const [reporting, setReporting] = useState(false);
   const act = (action: 'follow' | 'unfollow' | 'block' | 'unblock', done: string) =>
     startAction(async () => {
@@ -236,7 +236,7 @@ function Actions({
             <button
               type="button"
               className={BUTTON_SECONDARY}
-              disabled={busy !== null}
+              disabled={busy !== null || acting}
               onClick={() => void act('unfollow', pick(language, 'Unfollowed.', 'Đã bỏ theo dõi.'))}
             >
               {pick(language, 'Following', 'Đang theo dõi')}
@@ -245,7 +245,7 @@ function Actions({
             <button
               type="button"
               className={BUTTON_PRIMARY}
-              disabled={busy !== null}
+              disabled={busy !== null || acting}
               onClick={() => void act('follow', pick(language, `Following ${profile.nickname}.`, `Đã theo dõi ${profile.nickname}.`))}
             >
               {profile.followedBy ? pick(language, 'Follow back', 'Theo dõi lại') : pick(language, 'Follow', 'Theo dõi')}
@@ -254,7 +254,7 @@ function Actions({
         <button
           type="button"
           className={BUTTON_GHOST}
-          disabled={busy !== null}
+          disabled={busy !== null || acting}
           onClick={() =>
             void (profile.blocked
               ? act('unblock', pick(language, 'Unblocked.', 'Đã bỏ chặn.'))

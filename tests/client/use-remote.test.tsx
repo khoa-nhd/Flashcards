@@ -57,4 +57,28 @@ describe('useRemote with a copy to show first', () => {
     await act(async () => fresh.resolve('new'));
     expect(result.current).toMatchObject({ status: 'ready', data: 'new', refreshing: false });
   });
+
+  it('a failed load for a new target never leaves the previous target on screen', async () => {
+    const first = deferred<string>();
+    const second = deferred<string>();
+    let load = () => first.promise;
+    const { result, rerender } = renderHook(() => useRemote(load, 'failed', { peek: () => Promise.resolve<string | null>(null) }));
+    await act(async () => first.resolve('B'));
+    expect(result.current.data).toBe('B');
+    load = () => second.promise;
+    rerender();
+    await act(async () => second.reject(new Error('gone')));
+    expect(result.current).toMatchObject({ status: 'failed', data: null });
+  });
+
+  it('a save adopted while the first read is in flight is not overwritten by it', async () => {
+    const fresh = deferred<string>();
+    const load = () => fresh.promise;
+    const peek = () => Promise.resolve<string | null>('old');
+    const { result } = renderHook(() => useRemote(load, 'failed', { peek }));
+    await waitFor(() => expect(result.current.data).toBe('old'));
+    act(() => result.current.adopt('saved'));
+    await act(async () => fresh.resolve('stale read'));
+    expect(result.current).toMatchObject({ data: 'saved', refreshing: false });
+  });
 });

@@ -172,3 +172,22 @@ describe('searching players', () => {
     expect(screen.queryByText('ana')).not.toBeInTheDocument();
   });
 });
+
+describe('acting on a profile', () => {
+  it('sends one follow for a double click and disables the buttons meanwhile', async () => {
+    const follow = later<undefined>();
+    const { api, user } = await open('/profile?u=anna', {}, (fake) => {
+      fake.fetchProfile.mockResolvedValue({
+        nickname: 'anna', frame: null, title: null, level: 3, totalXp: 100, tier: 1, streak: 2, mastered: 1, badges: [],
+        me: false, limited: false, following: false, followedBy: false, blocked: false,
+      });
+      fake.friendAction.mockReturnValueOnce(follow.promise);
+    });
+    const button = await screen.findByRole('button', { name: /^(Follow|Theo dõi)$/ });
+    await user.dblClick(button);
+    expect(api.friendAction).toHaveBeenCalledTimes(1);
+    expect(api.friendAction).toHaveBeenCalledWith('follow', 'anna');
+    expect(screen.getByRole('button', { name: /^(Block|Chặn)$/ })).toBeDisabled();
+    follow.resolve(undefined);
+  });
+});

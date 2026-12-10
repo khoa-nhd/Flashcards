@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type AppApi } from '../lib/api-client.js';
 
 export type Remote<T> =
@@ -35,14 +35,19 @@ export function useRemote<T>(
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const peek = options.peek;
+  // Bumped by `adopt`: an answer that was already on its way when something was saved must not overwrite the save.
+  const adoptions = useRef(0);
 
   useEffect(() => {
     let current = true;
     let fresh = false;
+    let copyShown = false;
+    const stamp = adoptions.current;
     if (peek !== undefined && attempt === 0) {
       peek()
         .then((copy) => {
-          if (!current || fresh || copy === null) return;
+          if (!current || fresh || copy === null || adoptions.current !== stamp) return;
+          copyShown = true;
           setState({ status: 'ready', data: copy, error: null });
           setRefreshing(true);
         })
@@ -52,16 +57,18 @@ export function useRemote<T>(
       .then((data) => {
         if (!current) return;
         fresh = true;
-        setState({ status: 'ready', data, error: null });
         setRefreshing(false);
+        if (adoptions.current !== stamp) return;
+        setState({ status: 'ready', data, error: null });
       })
       .catch((cause: unknown) => {
         if (!current) return;
         fresh = true;
         setRefreshing(false);
-        // A copy already on screen stays: a failed refresh is not a reason to blank the page.
+        // A copy this very request put on screen stays: a failed refresh is not a reason to blank the page.
+        // What an earlier request left there is not shown for this one.
         setState((previous) =>
-          previous.status === 'ready' && attempt === 0
+          (copyShown || adoptions.current !== stamp) && previous.status === 'ready'
             ? previous
             : { status: 'failed', data: null, error: cause instanceof ApiError ? cause.message : fallbackMessage },
         );
@@ -74,6 +81,10 @@ export function useRemote<T>(
   }, [load, fallbackMessage, attempt]);
 
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
-  const adopt = useCallback((data: T) => setState({ status: 'ready', data, error: null }), []);
+  const adopt = useCallback((data: T) => {
+    adoptions.current += 1;
+    setRefreshing(false);
+    setState({ status: 'ready', data, error: null });
+  }, []);
   return { ...state, refreshing, reload, adopt };
 }
