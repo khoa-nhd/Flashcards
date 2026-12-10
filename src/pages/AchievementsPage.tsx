@@ -3,15 +3,15 @@
  * phase 1): the level, the week's check-in, streak freezes, today's and this
  * week's quests, and every badge with the way to its next tier.
  */
-import { useState } from 'react';
+import { useOptimistic, useTransition } from 'react';
 import type { GameResponse } from '../../shared/api.js';
+import { levelOf } from '../../shared/gamification/levels.js';
 import { BADGES } from '../../shared/gamification/badges.js';
 import { CHECKIN_XP } from '../../shared/gamification/streak.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SkeletonPage } from '../components/Skeleton.js';
-import { Spinner } from '../components/Spinner.js';
 import { BUTTON_PRIMARY, CARD, HELP, PAGE, SECTION_TITLE } from '../components/ui.js';
 import { ApiError } from '../lib/api-client.js';
 import { ProgressBar, QuestRow } from '../components/Quests.js';
@@ -164,23 +164,28 @@ export function AchievementsPage() {
   const { api, toasts } = useApp();
   const language = useUiLanguage();
   const game = useGame(api);
-  const [claiming, setClaiming] = useState(false);
+  // Claiming shows at once: the rewards leave the list and their XP is added. If the server refuses, the page returns to what it was.
+  const [data, showClaimed] = useOptimistic(game.data, (current) => {
+    if (current === null) return current;
+    const xp = current.rewards.reduce((sum, reward) => sum + (typeof reward.payload.xp === 'number' ? reward.payload.xp : 0), 0);
+    const totalXp = current.totalXp + xp;
+    return { ...current, totalXp, level: levelOf(totalXp), rewards: [] };
+  });
+  const [claiming, startClaim] = useTransition();
 
-  const claimAll = async () => {
-    setClaiming(true);
-    try {
-      adoptGame(api, await api.claimGameRewards('all'));
-      toasts.show({ message: pick(language, 'Rewards claimed.', 'Đã nhận phần thưởng.') });
-    } catch (cause) {
-      toasts.show({
-        message: cause instanceof ApiError ? cause.message : pick(language, 'Could not claim the rewards.', 'Không nhận được phần thưởng.'),
-      });
-    } finally {
-      setClaiming(false);
-    }
-  };
+  const claimAll = () =>
+    startClaim(async () => {
+      showClaimed(undefined);
+      try {
+        adoptGame(api, await api.claimGameRewards('all'));
+        toasts.show({ message: pick(language, 'Rewards claimed.', 'Đã nhận phần thưởng.') });
+      } catch (cause) {
+        toasts.show({
+          message: cause instanceof ApiError ? cause.message : pick(language, 'Could not claim the rewards.', 'Không nhận được phần thưởng.'),
+        });
+      }
+    });
 
-  const data = game.data;
   return (
     <div className={`${PAGE} mx-auto max-w-3xl`}>
       <PageHeader
@@ -188,8 +193,7 @@ export function AchievementsPage() {
         description={pick(language, 'Your level, quests, check-in and badges.', 'Level, nhiệm vụ, điểm danh và huy hiệu của bạn.')}
         actions={
           data !== null && data.rewards.length > 0 ? (
-            <button type="button" className={BUTTON_PRIMARY} disabled={claiming} onClick={() => void claimAll()}>
-              {claiming && <Spinner />}
+            <button type="button" className={BUTTON_PRIMARY} disabled={claiming} onClick={() => claimAll()}>
               {pick(language, `Claim ${data.rewards.length} ${data.rewards.length === 1 ? 'reward' : 'rewards'}`, `Nhận ${data.rewards.length} phần thưởng`)}
             </button>
           ) : null

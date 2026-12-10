@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useOptimistic, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import type { VocabularyEntry } from '../../shared/api.js';
 import { LIBRARY_LIMITS, RELATION_KINDS, RELATION_LABELS, otherEnd, type RelationKind } from '../../shared/library.js';
 import { normalizeWord } from '../../shared/text.js';
@@ -68,20 +68,24 @@ export function WordExtras({ entry, canWrite }: { entry: VocabularyEntry; canWri
 function Collections({ entry, canWrite }: { entry: VocabularyEntry; canWrite: boolean }) {
   const { api, library } = useApp();
   const { collections } = useLibrary();
-  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A tick shows at once; if the server refuses, the box goes back to what the library says.
+  const [ticked, tick] = useOptimistic<Record<string, boolean>, { id: string; member: boolean }>(
+    {},
+    (current, change) => ({ ...current, [change.id]: change.member }),
+  );
+  const [busy, startToggle] = useTransition();
 
-  const toggle = async (collectionId: string, member: boolean) => {
-    setBusy(collectionId);
-    setError(null);
-    try {
-      library.putCollection(await api.setMembership(collectionId, entry.id, member));
-    } catch (cause) {
-      setError(messageOf(cause, 'Could not change the collection.'));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const toggle = (collectionId: string, member: boolean) =>
+    startToggle(async () => {
+      tick({ id: collectionId, member });
+      setError(null);
+      try {
+        library.putCollection(await api.setMembership(collectionId, entry.id, member));
+      } catch (cause) {
+        setError(messageOf(cause, 'Could not change the collection.'));
+      }
+    });
 
   return (
     <Section title="Collections" error={error}>
@@ -100,9 +104,9 @@ function Collections({ entry, canWrite }: { entry: VocabularyEntry; canWrite: bo
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--accent)]"
-                  checked={collection.wordIds.includes(entry.id)}
-                  disabled={!canWrite || busy !== null}
-                  onChange={(event) => void toggle(collection.id, event.target.checked)}
+                  checked={ticked[collection.id] ?? collection.wordIds.includes(entry.id)}
+                  disabled={!canWrite || busy}
+                  onChange={(event) => toggle(collection.id, event.target.checked)}
                 />
                 {collection.name}
               </label>

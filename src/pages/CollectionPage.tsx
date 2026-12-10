@@ -3,7 +3,7 @@
  * and which lead, frames and titles to wear on the profile, colour themes,
  * and the 88 constellation cards with their sets.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useOptimistic, useState, useTransition } from 'react';
 import type { CollectionResponse } from '../../shared/api.js';
 import { CARD_SETS, ITEMS, PETS, itemById, type Pet } from '../../shared/gamification/catalog.js';
 import { petForm } from '../../shared/gamification/economy.js';
@@ -88,23 +88,25 @@ function Companions({
   onSaved: (collection: CollectionResponse) => void;
 }) {
   const { api, toasts } = useApp();
-  const [busy, setBusy] = useState(false);
+  // The new line-up shows at once; if the server refuses it falls back to what `data` says.
+  const [shownLeading, showLeading] = useOptimistic(data.leading);
+  const [busy, startEquip] = useTransition();
   const owned = PETS.filter((pet) => data.owned.includes(pet.id));
-  const toggle = async (id: string) => {
-    const leading = data.leading.includes(id) ? data.leading.filter((each) => each !== id) : [...data.leading, id];
+  const toggle = (id: string) => {
+    const leading = shownLeading.includes(id) ? shownLeading.filter((each) => each !== id) : [...shownLeading, id];
     if (leading.length > data.slots) {
       toasts.show({ message: pick(language, 'Every slot is taken. Let one rest first.', 'Đã hết ô. Cho một con nghỉ trước.') });
       return;
     }
-    setBusy(true);
-    try {
-      onSaved(await api.equip({ pets: leading }));
-      void fetchGameShared(api).catch(() => undefined);
-    } catch (cause) {
-      toasts.show({ message: cause instanceof ApiError ? cause.message : pick(language, 'Could not change that.', 'Không đổi được.') });
-    } finally {
-      setBusy(false);
-    }
+    startEquip(async () => {
+      showLeading(leading);
+      try {
+        onSaved(await api.equip({ pets: leading }));
+        void fetchGameShared(api).catch(() => undefined);
+      } catch (cause) {
+        toasts.show({ message: cause instanceof ApiError ? cause.message : pick(language, 'Could not change that.', 'Không đổi được.') });
+      }
+    });
   };
   return (
     <section className={`${CARD} flex flex-col gap-4 p-5`}>
@@ -113,15 +115,15 @@ function Companions({
         <span className={HELP}>
           {pick(
             language,
-            `Leading ${data.leading.length} of ${data.slots} slots · XP from companions is capped at +25%`,
-            `Dẫn theo ${data.leading.length}/${data.slots} ô · XP từ linh vật tối đa +25%`,
+            `Leading ${shownLeading.length} of ${data.slots} slots · XP from companions is capped at +25%`,
+            `Dẫn theo ${shownLeading.length}/${data.slots} ô · XP từ linh vật tối đa +25%`,
           )}
         </span>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
         {owned.map((pet) => {
           const days = data.petDays[pet.id] ?? 0;
-          const leading = data.leading.includes(pet.id);
+          const leading = shownLeading.includes(pet.id);
           return (
             <li
               key={pet.id}
@@ -143,7 +145,7 @@ function Companions({
                 type="button"
                 className={leading ? BUTTON_SECONDARY : BUTTON_PRIMARY}
                 disabled={busy}
-                onClick={() => void toggle(pet.id)}
+                onClick={() => toggle(pet.id)}
                 aria-pressed={leading}
               >
                 {leading ? pick(language, 'Leading', 'Đang dẫn') : pick(language, 'Lead', 'Dẫn theo')}
@@ -190,10 +192,18 @@ function Wearables({
   };
   const wear = (kind: 'frame' | 'title', id: string | null) =>
     act(`${kind}:${id ?? ''}`, async () => profile.adopt(await api.saveProfile(kind === 'frame' ? { frame: id } : { title: id })));
-  const chooseTheme = (id: string | null) =>
-    act(`theme:${id ?? ''}`, async () => {
-      onTheme(await api.equip({ theme: id }));
-      void fetchGameShared(api).catch(() => undefined);
+  // The theme is shown as chosen at once; if the server refuses it falls back to `data.theme`.
+  const [shownTheme, showTheme] = useOptimistic(data.theme);
+  const [themeBusy, startTheme] = useTransition();
+  const chooseTheme = async (id: string | null) =>
+    startTheme(async () => {
+      showTheme(id);
+      try {
+        onTheme(await api.equip({ theme: id }));
+        void fetchGameShared(api).catch(() => undefined);
+      } catch (cause) {
+        toasts.show({ message: cause instanceof ApiError ? cause.message : pick(language, 'Could not change that.', 'Không đổi được.') });
+      }
     });
 
   const worn = profile.status === 'ready' ? profile.data : null;
@@ -206,7 +216,7 @@ function Wearables({
             type="button"
             className={current === null ? BUTTON_SECONDARY : BUTTON_GHOST}
             aria-pressed={current === null}
-            disabled={busy !== null}
+            disabled={busy !== null || themeBusy}
             onClick={() => void choose(null)}
           >
             {pick(language, 'None', 'Không dùng')}
@@ -218,7 +228,7 @@ function Wearables({
               type="button"
               className={current === item.id ? BUTTON_SECONDARY : BUTTON_GHOST}
               aria-pressed={current === item.id}
-              disabled={busy !== null}
+              disabled={busy !== null || themeBusy}
               onClick={() => void choose(item.id)}
             >
               {busy === `${kind}:${item.id}` && <Spinner />}
@@ -250,7 +260,7 @@ function Wearables({
       )}
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium uppercase tracking-wider text-faint">{pick(language, 'Colour theme', 'Màu giao diện')}</span>
-        {row('theme', data.theme, chooseTheme)}
+        {row('theme', shownTheme, chooseTheme)}
       </div>
     </section>
   );

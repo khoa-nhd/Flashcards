@@ -206,7 +206,7 @@ export interface CompetitionApi {
   /** A player's profile by nickname, or one's own for `null`. */
   fetchProfile(nickname: string | null): Promise<ProfileResponse>;
   saveProfile(update: { nickname?: string; inLeagues?: boolean; frame?: string | null; title?: string | null }): Promise<ProfileResponse>;
-  searchPlayers(query: string): Promise<z.infer<typeof profileSearchResponseSchema>>;
+  searchPlayers(query: string, signal?: AbortSignal): Promise<z.infer<typeof profileSearchResponseSchema>>;
   fetchFriends(): Promise<FriendsResponse>;
   friendAction(action: 'follow' | 'unfollow' | 'block' | 'unblock' | 'challenge', nickname: string): Promise<void>;
   createInvite(): Promise<z.infer<typeof inviteResponseSchema>>;
@@ -336,6 +336,8 @@ interface CallOptions {
   body?: unknown;
   timeoutMs: number;
   timeoutMessage: string;
+  /** Lets the caller cancel a request it no longer wants (an older search). */
+  signal?: AbortSignal;
 }
 
 const SIGNED_OUT_MESSAGE = 'Your session has ended. Sign in again to continue.';
@@ -351,6 +353,8 @@ function deviceTimeZone(): string | null {
 async function request<T>(path: string, schema: ZodType<T> | null, init: CallOptions, auth: ApiAuth | null): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), init.timeoutMs);
+  if (init.signal?.aborted) controller.abort();
+  else init.signal?.addEventListener('abort', () => controller.abort(), { once: true });
 
   const send = async (token: string | null) => {
     const zone = token === null ? null : deviceTimeZone();
@@ -393,6 +397,7 @@ async function request<T>(path: string, schema: ZodType<T> | null, init: CallOpt
       }
     } catch (cause) {
       if (cause instanceof ApiError) throw cause;
+      if (init.signal?.aborted === true) throw new ApiError('cancelled', 'The request was cancelled.');
       if (controller.signal.aborted) throw new ApiError('timeout', init.timeoutMessage);
       throw new ApiError('network', 'Could not reach the server. Check your connection.');
     }
@@ -699,9 +704,10 @@ export function createAppApi(auth: ApiAuth | null = null): AppApi {
 
     saveProfile: (body) => change('/api/profile', 'PUT', body, profileResponseSchema),
 
-    searchPlayers: (query) =>
+    searchPlayers: (query, signal) =>
       call(`/api/players?q=${encodeURIComponent(query)}`, profileSearchResponseSchema, {
         method: 'GET',
+        ...(signal === undefined ? {} : { signal }),
         timeoutMs: TIMEOUTS.quickMs,
         timeoutMessage: 'Searching took too long.',
       }),

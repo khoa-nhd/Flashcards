@@ -14,21 +14,27 @@ let pressedAt = Number.NEGATIVE_INFINITY;
  * with no press before it (the keyboard's Enter or Space, which has `detail`
  * 0) acts as usual, so the button stays usable without a pointer.
  */
+export function pressDown(event: PointerEvent<HTMLElement>, action: () => void): void {
+  if (event.button !== 0) return;
+  pressedAt = Date.now();
+  action();
+}
+
+/** The click half of `pressDown`. */
+export function pressClick(event: MouseEvent<HTMLElement>, action: () => void): void {
+  // The press already acted. This is kept outside the component because the press itself
+  // usually re-renders it (and the button may even be replaced) before the click arrives.
+  if (event.detail !== 0 && Date.now() - pressedAt < CLICK_FOLLOWS_PRESS_MS) return;
+  action();
+}
+
+/** Both halves as props, for a button that does not need to be told apart from its handlers. */
 export function pressProps(action: () => void): {
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onClick(event: MouseEvent<HTMLElement>): void;
 } {
   return {
-    onPointerDown(event) {
-      if (event.button !== 0) return;
-      pressedAt = Date.now();
-      action();
-    },
-    onClick(event) {
-      // The press already acted. This is kept outside the component because the press itself
-      // usually re-renders it (and the button may even be replaced) before the click arrives.
-      if (event.detail !== 0 && Date.now() - pressedAt < CLICK_FOLLOWS_PRESS_MS) return;
-      action();
-    },
+    onPointerDown: (event) => pressDown(event, action),
+    onClick: (event) => pressClick(event, action),
   };
 }

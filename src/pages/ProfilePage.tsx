@@ -4,7 +4,7 @@
  * profile can be turned into an image to share; another's can be followed,
  * blocked or reported.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useOptimistic, useState, useTransition } from 'react';
 import type { ProfileResponse } from '../../shared/api.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
@@ -194,36 +194,51 @@ function Report({ nickname, language, onClose }: { nickname: string; language: U
   );
 }
 
-function Actions({ profile, language, reload }: { profile: ProfileResponse; language: UiLanguage; reload: () => void }) {
+function Actions({
+  profile,
+  language,
+  reload,
+  adopt,
+}: {
+  profile: ProfileResponse;
+  language: UiLanguage;
+  reload: () => void;
+  adopt: (profile: ProfileResponse) => void;
+}) {
   const { api, toasts } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
+  // Follow and unfollow show their result at once; it falls back by itself if the server refuses.
+  const [following, setFollowing] = useOptimistic(profile.following);
+  const [, startAction] = useTransition();
   const [reporting, setReporting] = useState(false);
-  const act = async (action: 'follow' | 'unfollow' | 'block' | 'unblock', done: string) => {
-    setBusy(action);
-    try {
-      await api.friendAction(action, profile.nickname);
-      toasts.show({ message: done });
-      reload();
-    } catch (cause) {
-      toasts.show({
-        message: cause instanceof ApiError ? cause.message : pick(language, 'That did not work.', 'Không thực hiện được.'),
-      });
-    } finally {
-      setBusy(null);
-    }
-  };
+  const act = (action: 'follow' | 'unfollow' | 'block' | 'unblock', done: string) =>
+    startAction(async () => {
+      if (action === 'follow' || action === 'unfollow') setFollowing(action === 'follow');
+      setBusy(action);
+      try {
+        await api.friendAction(action, profile.nickname);
+        toasts.show({ message: done });
+        if (action === 'follow' || action === 'unfollow') adopt({ ...profile, following: action === 'follow' });
+        reload();
+      } catch (cause) {
+        toasts.show({
+          message: cause instanceof ApiError ? cause.message : pick(language, 'That did not work.', 'Không thực hiện được.'),
+        });
+      } finally {
+        setBusy(null);
+      }
+    });
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         {!profile.blocked &&
-          (profile.following ? (
+          (following ? (
             <button
               type="button"
               className={BUTTON_SECONDARY}
               disabled={busy !== null}
               onClick={() => void act('unfollow', pick(language, 'Unfollowed.', 'Đã bỏ theo dõi.'))}
             >
-              {busy === 'unfollow' && <Spinner />}
               {pick(language, 'Following', 'Đang theo dõi')}
             </button>
           ) : (
@@ -233,7 +248,6 @@ function Actions({ profile, language, reload }: { profile: ProfileResponse; lang
               disabled={busy !== null}
               onClick={() => void act('follow', pick(language, `Following ${profile.nickname}.`, `Đã theo dõi ${profile.nickname}.`))}
             >
-              {busy === 'follow' && <Spinner />}
               {profile.followedBy ? pick(language, 'Follow back', 'Theo dõi lại') : pick(language, 'Follow', 'Theo dõi')}
             </button>
           ))}
@@ -258,7 +272,7 @@ function Actions({ profile, language, reload }: { profile: ProfileResponse; lang
           {pick(language, 'Report', 'Báo cáo')}
         </button>
       </div>
-      {profile.followedBy && !profile.following && (
+      {profile.followedBy && !following && (
         <p className={HELP}>
           {pick(language, 'Follows you. Follow back to be friends.', 'Đang theo dõi bạn. Theo dõi lại để thành bạn bè.')}
         </p>
@@ -331,7 +345,7 @@ export function ProfilePage() {
                 )}
               </div>
             ) : (
-              !data!.limited && <Actions profile={data!} language={language} reload={profile.reload} />
+              !data!.limited && <Actions profile={data!} language={language} reload={profile.reload} adopt={profile.adopt} />
             )}
           </section>
 

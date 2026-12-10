@@ -4,7 +4,7 @@
  * other's streak, keep a streak together and can challenge each other for the
  * week. The list is ranked by this week's XP.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useOptimistic, useState, useTransition } from 'react';
 import type { Challenge, Friend, FriendsResponse } from '../../shared/api.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
@@ -130,46 +130,48 @@ function Search({ language, onChanged }: { language: UiLanguage; onChanged: () =
     level: number;
     tier: number;
   }> | null>(null);
-  const [following, setFollowing] = useState<string | null>(null);
+  // Shown the moment a player is followed; it falls back by itself if the server says no.
+  const [followed, markFollowed] = useOptimistic<string[], string>([], (list, nickname) => [...list, nickname]);
+  const [following, startFollowing] = useTransition();
 
   useEffect(() => {
     const text = query.trim();
     if (text.length < 2) return;
-    let current = true;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      api.searchPlayers(text).then(
+      api.searchPlayers(text, controller.signal).then(
         (result) => {
-          if (current) setFound(result.players);
+          if (!controller.signal.aborted) setFound(result.players);
         },
         () => {
-          if (current) setFound([]);
+          if (!controller.signal.aborted) setFound([]);
         },
       );
     }, 250);
     return () => {
-      current = false;
+      // A newer search replaces this one: its request is cancelled and a late answer is never shown.
+      controller.abort();
       clearTimeout(timer);
     };
   }, [api, query]);
 
-  const follow = async (nickname: string) => {
-    setFollowing(nickname);
-    try {
-      await api.friendAction('follow', nickname);
-      toasts.show({
-        message: pick(language, `Following ${nickname}.`, `Đã theo dõi ${nickname}.`),
-      });
-      setQuery('');
-      setFound(null);
-      onChanged();
-    } catch (cause) {
-      toasts.show({
-        message: cause instanceof ApiError ? cause.message : pick(language, 'Could not follow.', 'Không theo dõi được.'),
-      });
-    } finally {
-      setFollowing(null);
-    }
-  };
+  const follow = (nickname: string) =>
+    startFollowing(async () => {
+      markFollowed(nickname);
+      try {
+        await api.friendAction('follow', nickname);
+        toasts.show({
+          message: pick(language, `Following ${nickname}.`, `Đã theo dõi ${nickname}.`),
+        });
+        setQuery('');
+        setFound(null);
+        onChanged();
+      } catch (cause) {
+        toasts.show({
+          message: cause instanceof ApiError ? cause.message : pick(language, 'Could not follow.', 'Không theo dõi được.'),
+        });
+      }
+    });
 
   const shown = query.trim().length < 2 ? null : found;
   return (
@@ -203,11 +205,12 @@ function Search({ language, onChanged }: { language: UiLanguage; onChanged: () =
                 <button
                   type="button"
                   className={BUTTON_SECONDARY}
-                  disabled={following !== null}
-                  onClick={() => void follow(player.nickname)}
+                  disabled={following}
+                  onClick={() => follow(player.nickname)}
                 >
-                  {following === player.nickname && <Spinner />}
-                  {pick(language, 'Follow', 'Theo dõi')}
+                  {followed.includes(player.nickname)
+                    ? pick(language, 'Following', 'Đang theo dõi')
+                    : pick(language, 'Follow', 'Theo dõi')}
                 </button>
               </li>
             ))}
