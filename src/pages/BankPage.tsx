@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useNarrow } from '../hooks/useNarrow.js';
 import type { VocabularyEntry } from '../../shared/api.js';
 import type { IsoDate } from '../../shared/dates.js';
@@ -382,11 +382,13 @@ export function BankPage() {
   const collection = collectionId === null ? null : (library.collections.find((item) => item.id === collectionId) ?? null);
   const members = useMemo(() => (collection === null ? null : new Set(collection.wordIds)), [collection]);
 
+  // The box shows each keystroke at once; the list catches up when the browser has a moment, so typing never stalls on filtering.
+  const filterQuery = useDeferredValue(query);
   const filtered = useMemo(() => {
-    const matching = filterEntries(state.entries, query);
+    const matching = filterEntries(state.entries, filterQuery);
     // Until the collection is known (still loading, or no longer there) nothing can be said to be in it.
     return collectionId === null ? matching : matching.filter((entry) => members?.has(entry.id) ?? false);
-  }, [state.entries, query, collectionId, members]);
+  }, [state.entries, filterQuery, collectionId, members]);
   const filtering = hasActiveFilters(query) || collectionId !== null;
   const sorted = useMemo(() => sortEntries(filtered, query.sort, query.direction, trueMasteryMap), [filtered, query.sort, query.direction, trueMasteryMap]);
   const page = useMemo(() => paginate(sorted, query.page, settings.bankPageSize), [sorted, query.page, settings.bankPageSize]);
