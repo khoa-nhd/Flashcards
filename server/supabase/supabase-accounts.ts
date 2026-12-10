@@ -308,6 +308,7 @@ export function createSupabaseAccounts(options: SupabaseAccountsOptions): Accoun
               leadingPet: async () => (game === null ? null : game.leadingPet()),
               ensureProfile: () => competition.me(),
               now,
+              live: repository.capabilities.pvpRealtime,
               ...(options.defer === undefined ? {} : { defer: options.defer }),
             })
           : null;

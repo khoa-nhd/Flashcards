@@ -183,6 +183,7 @@ export class MockVocabularyRepository implements VocabularyRepository, Vocabular
     notifications: true,
     pvp: true,
     denseNotifications: true,
+    pvpRealtime: false,
   };
 
   /** Whether this id is a live sample word; what the library's foreign keys check in the real store. */

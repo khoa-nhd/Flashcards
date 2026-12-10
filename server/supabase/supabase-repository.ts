@@ -114,6 +114,7 @@ export function capabilitiesAt(schemaVersion: number): Capabilities {
     notifications: schemaVersion >= 20,
     pvp: schemaVersion >= 21,
     denseNotifications: schemaVersion >= 23,
+    pvpRealtime: schemaVersion >= 24,
   };
 }
 

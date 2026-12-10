@@ -201,6 +201,8 @@ export interface PvpServiceOptions {
   ensureProfile?: () => Promise<unknown>;
   /** Keeps work running after the reply is sent (`waitUntil` on Vercel); by default it just runs on. */
   defer?: (work: Promise<unknown>) => void;
+  /** The database streams duels over Realtime (schema version 24). */
+  live?: boolean;
   now?: () => Date;
   newId?: () => string;
   random?: () => number;
@@ -463,9 +465,11 @@ export class PvpService {
         after.finished !== before.finished ||
         after.b.at !== before.b.at ||
         now - before[loaded.side].lastSeen >= SEEN_EVERY_MS;
-      if (!changed || (await this.commit(loaded.match, after))) {
+      const committed = changed && (await this.commit(loaded.match, after));
+      if (!changed || committed) {
         const settled = after.finished ? await this.settle(id) : null;
-        return this.render(settled ?? { ...loaded, state: after }, null);
+        const match = committed ? { ...loaded.match, version: loaded.match.version + 1 } : loaded.match;
+        return this.render(settled ?? { ...loaded, match, state: after }, null);
       }
     }
     return this.render(await this.load(id), null);
@@ -608,6 +612,9 @@ export class PvpService {
     return {
       id: match.id,
       mode: match.mode,
+      side,
+      version: match.version,
+      live: this.options.live === true,
       now: this.now().getTime(),
       endsAt: state.endsAt,
       me: { nickname: nameOf(side), rating: ratingOf(side), hp: me.hp, correct: me.correct, wrong: me.wrong, lockedUntil: me.lockedUntil, skill: me.skill },

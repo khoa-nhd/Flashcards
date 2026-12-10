@@ -821,3 +821,13 @@ describe('trash and timestamps', () => {
     expect(row?.fresh).toBe(true);
   });
 });
+
+describe('duels live (schema version 24)', () => {
+  it('is at version 24', async () => {
+    expect(await db.admin('select public.app_schema_version() as v')).toEqual([{ v: 24 }]);
+  });
+
+  it('sends whole rows of a duel to Realtime', async () => {
+    expect(await db.admin(`select relreplident from pg_class where oid = 'public.pvp_matches'::regclass`)).toEqual([{ relreplident: 'f' }]);
+  });
+});

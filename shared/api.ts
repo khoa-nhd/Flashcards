@@ -158,6 +158,8 @@ export const capabilitiesSchema = z.object({
   pvp: z.boolean().default(false),
   /** Dense reminders: goal progress and the 45-minute gap (schema version 23). */
   denseNotifications: z.boolean().default(false),
+  /** Duels follow each other over Realtime (schema version 24). */
+  pvpRealtime: z.boolean().default(false),
 });
 
 /** A store that supports none of the optional features: the starting point for one that supports some. */
@@ -180,6 +182,7 @@ export const NO_CAPABILITIES: z.infer<typeof capabilitiesSchema> = {
   notifications: false,
   pvp: false,
   denseNotifications: false,
+  pvpRealtime: false,
 };
 
 /**
@@ -1409,6 +1412,11 @@ const pvpPlayerSchema = z.object({
 export const pvpMatchSchema = z.object({
   id: z.string(),
   mode: z.enum(['ranked', 'friend', 'rival']),
+  /** Which player this view is for, and how many changes the match has had: what a live row is merged by. */
+  side: z.enum(['a', 'b']),
+  version: z.number().int(),
+  /** The database streams the match over Realtime: the page may follow it instead of asking every second. */
+  live: z.boolean(),
   /** The server's clock, so the page can count down from its own. */
   now: z.number(),
   endsAt: z.number(),

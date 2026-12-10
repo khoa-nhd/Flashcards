@@ -389,13 +389,13 @@ export type ReviewWriteRow = z.infer<typeof reviewWriteResultSchema>;
  * The newest migration this server knows how to use. A database that is
  * behind still serves everything its own version supports.
  */
-export const LATEST_SCHEMA_VERSION = 23;
+export const LATEST_SCHEMA_VERSION = 24;
 
 /**
  * The newest migration Settings asks the owner to run. Every screen its
  * version adds already exists, so it follows LATEST_SCHEMA_VERSION.
  */
-export const RECOMMENDED_SCHEMA_VERSION = 23;
+export const RECOMMENDED_SCHEMA_VERSION = 24;
 
 /** One row of the review history. Columns newer than the database's schema version are simply absent. */
 export const reviewLogRowSchema = z.object({

@@ -107,7 +107,7 @@ describe('loot chests in the database', () => {
 
   it('reports which schema version a database has', async () => {
     const db = await createTestDatabase();
-    expect(await db.admin('select public.app_schema_version() as v')).toEqual([{ v: 23 }]);
+    expect(await db.admin('select public.app_schema_version() as v')).toEqual([{ v: 24 }]);
     await db.close();
   });
 });
