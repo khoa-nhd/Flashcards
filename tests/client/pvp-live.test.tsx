@@ -141,7 +141,34 @@ describe('a duel followed live', () => {
   });
 });
 
+describe('the end arriving live', () => {
+  it('asks the server for the result instead of showing a guess', async () => {
+    const { channel, api } = open(match());
+    await settle();
+    api.pvpMatch.mockImplementation(async () => match({ version: 5, finished: true, result: 'won', reason: 'left', question: null }));
+    await act(async () =>
+      channel.onRow({ ...rowWith(5, 100), state: { a: { hp: 100, at: 0, correct: 0 }, b: { hp: 100, at: 1, correct: 1 }, finished: true, endsAt: Date.now() } }),
+    );
+    await settle();
+    expect(screen.queryByText('You lost')).not.toBeInTheDocument();
+    expect(screen.getByText('You won')).toBeInTheDocument();
+    expect(screen.getByText('Your opponent left the match.')).toBeInTheDocument();
+  });
+});
+
 describe('answering on press', () => {
+  it('takes a fresh view when its reply is older than a live row', async () => {
+    const { channel, api } = open(match());
+    await settle();
+    api.pvpAnswer.mockImplementation(async () => match({ version: 4, last: { index: 0, correct: true, crit: false, damage: 10, right: 1 } }));
+    api.pvpMatch.mockImplementation(async () => match({ version: 5, question: { index: 1, direction: 'en-vi', prompt: 'dog', options: ['a', 'b', 'c', 'd'] } }));
+    act(() => channel.onRow(rowWith(5, 90)));
+    fireEvent.click(screen.getByRole('button', { name: /vịt/ }));
+    await settle();
+    await settle();
+    expect(screen.getByRole('heading', { name: 'dog' })).toBeInTheDocument();
+  });
+
   it('marks the chosen option on press and sends only one answer', async () => {
     const { api } = open(match());
     await settle();

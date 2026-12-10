@@ -153,14 +153,20 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
   /** What the page shows and the version it came from: a reply or a row older than this is stale. */
   const shown = useRef<{ match: PvpMatch | null; version: number }>({ match: null, version: -1 });
 
-  const adopt = useCallback((next: PvpMatch) => {
+  const adopt = useCallback((next: PvpMatch): boolean => {
     // The server's own reply wins unless it is older than what is already shown.
-    if (next.version < shown.current.version) return;
+    if (next.version < shown.current.version) return false;
     shown.current = { match: next, version: next.version };
     setOffset(next.now - Date.now());
     setMatch(next);
     if (next.finished) void fetchGameShared(api).catch(() => undefined);
+    return true;
   }, [api]);
+
+  /** Asks the server how the match stands: what a live row cannot say (the result, the question). */
+  const refresh = useCallback(() => {
+    api.pvpMatch(id).then(adopt, () => undefined);
+  }, [api, id, adopt]);
 
   const live = match?.live === true && !match.finished;
   const { liveMatch } = useApp();
@@ -175,6 +181,8 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
         if (merged === null) return;
         shown.current = { match: merged.view, version: merged.version };
         setMatch(merged.view);
+        // The row says it is over, not how: the result, reward and words come from the server.
+        if (merged.view.finished && !current.finished) refresh();
       },
       (status) => setChannelUp(status === 'live'),
     );
@@ -182,7 +190,7 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
       stop();
       setChannelUp(false);
     };
-  }, [live, id, liveMatch]);
+  }, [live, id, liveMatch, refresh]);
 
   useEffect(() => {
     let current = true;
@@ -204,7 +212,7 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
       }
     },
     channelUp && match?.mode !== 'rival' ? HUMAN_HEARTBEAT_MS : FAST_HEARTBEAT_MS,
-    match !== null && !match.finished,
+    match !== null && !(match.finished && match.result !== null),
   );
 
   useEffect(() => {
@@ -224,7 +232,8 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
           setFlash(next.last);
           setTimeout(() => setFlash(null), next.last.correct ? 450 : 900);
         }
-        adopt(next);
+        // A live row newer than this reply has already moved on: take the current view instead.
+        if (!adopt(next)) refresh();
       } catch (cause) {
         toasts.show({ message: errorText(cause, language) });
       } finally {
@@ -233,7 +242,7 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
         setChosen(null);
       }
     },
-    [api, id, match, adopt, toasts, language],
+    [api, id, match, adopt, refresh, toasts, language],
   );
 
   // Keys 1 to 4 answer, as the options are numbered.
@@ -251,6 +260,14 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted">
         <Spinner /> {pick(language, 'Loading the match…', 'Đang tải trận đấu…')}
+      </p>
+    );
+  }
+  // Over by a live row, with the result still to come from the server.
+  if (match.finished && match.result === null) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Spinner /> {pick(language, 'Counting up the result…', 'Đang tính kết quả…')}
       </p>
     );
   }
