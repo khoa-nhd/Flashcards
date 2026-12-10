@@ -20,6 +20,7 @@ import { randomBytes } from 'node:crypto';
 import { PvpService } from './pvp-service.js';
 import { createMemoryPvpStore } from './mock/mock-pvp.js';
 import { createClient } from '@supabase/supabase-js';
+import { waitUntil } from '@vercel/functions';
 import webPush from 'web-push';
 import {
   NotificationService,
@@ -60,6 +61,8 @@ export function buildApp(env: Record<string, string | undefined> = process.env):
             gameSigningKey: config.gameSigningKey,
             adminEmails: config.adminEmails,
             vapid: config.vapid,
+            // On Vercel the work after a reply (a duel answer's practice record) must be told to the platform, or it is cut off.
+            defer: (work) => waitUntil(work),
           });
     // The reminder timer's run: the anonymous role, opened only by the secret the database checks.
     const reminders =

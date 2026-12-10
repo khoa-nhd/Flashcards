@@ -125,6 +125,24 @@ function connect(url: string, publicKey: string): AuthClient {
       if (error) throw toAuthFailure(error);
     },
 
+    subscribeMatch(id, onRow, onStatus) {
+      let open = true;
+      const channel = client
+        .channel(`pvp:${id}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pvp_matches', filter: `id=eq.${id}` }, (payload) => {
+          const row: Record<string, unknown> = payload.new;
+          if (!open || typeof row.version !== 'number') return;
+          onRow({ version: row.version, state: row.state, finished_at: typeof row.finished_at === 'string' ? row.finished_at : null });
+        })
+        .subscribe((status) => {
+          if (open) onStatus(status === 'SUBSCRIBED' ? 'live' : 'off');
+        });
+      return () => {
+        open = false;
+        void client.removeChannel(channel);
+      };
+    },
+
     async setPassword(password) {
       const { error } = await client.auth.updateUser({ password });
       if (error) throw toAuthFailure(error);

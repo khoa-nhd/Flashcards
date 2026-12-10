@@ -245,7 +245,7 @@ function SignedIn({
       },
     },
   }));
-  return <Workspace api={api} settings={settings} account={account} accountId={accountId} />;
+  return <Workspace api={api} settings={settings} account={account} accountId={accountId} liveMatch={auth.subscribeMatch} />;
 }
 
 function Workspace({
@@ -253,10 +253,13 @@ function Workspace({
   settings,
   account,
   accountId,
+  liveMatch,
 }: {
   api: AppApi;
   settings?: SettingsStore;
   account: AccountControls | null;
+  /** The account's Realtime connection, for following a duel. */
+  liveMatch?: AuthClient['subscribeMatch'];
   /** The signed-in account's id. Without one — the built-in sample words — nothing is kept on the device. */
   accountId?: string;
 }) {
@@ -264,6 +267,7 @@ function Workspace({
   const [services] = useState(() =>
     createAppServices(api, settings, account, {
       accountId: accountId ?? 'local',
+      ...(liveMatch === undefined ? {} : { liveMatch }),
       // Sample data is nobody's own: it is kept for this visit only, never written to the device.
       store: accountId === undefined ? createMemoryStore() : createLocalStore().store,
     }),

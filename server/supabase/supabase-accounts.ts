@@ -107,6 +107,8 @@ export interface SupabaseAccountsOptions {
    */
   connect?: (accessToken: string, schemaVersion?: number) => VocabularyDatabase;
   now?: () => Date;
+  /** Keeps work running after the reply (`waitUntil` on Vercel); passed to duels. */
+  defer?: (work: Promise<unknown>) => void;
   /** Signs the game's changes (GAME_SIGNING_KEY). Without it the game stays off. */
   gameSigningKey?: string | null;
   /** Accounts that may moderate (ADMIN_EMAILS); the database's `app_admins` must name them too. */
@@ -306,6 +308,8 @@ export function createSupabaseAccounts(options: SupabaseAccountsOptions): Accoun
               leadingPet: async () => (game === null ? null : game.leadingPet()),
               ensureProfile: () => competition.me(),
               now,
+              live: repository.capabilities.pvpRealtime,
+              ...(options.defer === undefined ? {} : { defer: options.defer }),
             })
           : null;
       const notifications = new NotificationService({

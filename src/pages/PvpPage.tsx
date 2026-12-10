@@ -1,11 +1,14 @@
 /**
  * Word duels (docs/gamification-plan.md, phase 5): the lobby, the match and
  * its result. The server referees: this page shows what it is told, sends the
- * option chosen, and asks about once a second how the match stands.
+ * option chosen, and follows the match: live over Realtime where the database
+ * streams it (a heartbeat every 3 seconds is then only presence), otherwise by
+ * asking about once a second.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PvpLobby, PvpMatch } from '../../shared/api.js';
 import { PVP } from '../../shared/pvp.js';
+import { mergeLive, type LiveRow } from '../../shared/pvp-live.js';
 import { useApp, useUiLanguage } from '../app-context.js';
 import { Icon } from '../components/Icon.js';
 import { TierBadge } from '../components/League.js';
@@ -20,6 +23,11 @@ import { ROUTES, buildHref, navigate, useLocation } from '../lib/router.js';
 
 const errorText = (cause: unknown, language: UiLanguage) =>
   cause instanceof ApiError ? cause.message : pick(language, 'That did not work.', 'Không thực hiện được.');
+
+/** The heartbeat of a match with a person while Realtime carries the changes: it only shows this player is here. */
+export const HUMAN_HEARTBEAT_MS = 3000;
+/** Without Realtime, or against a rival (which only moves on a heartbeat). */
+const FAST_HEARTBEAT_MS = 1000;
 
 /** Calls `work` every `ms` while mounted, never two at once. */
 function usePoll(work: () => Promise<void>, ms: number, enabled: boolean) {
@@ -138,12 +146,51 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
   /** The server's clock minus this device's, so the countdown agrees with the referee. */
   const [offset, setOffset] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
+  /** The option pressed and not yet answered by the server. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [channelUp, setChannelUp] = useState(false);
+  const sendingRef = useRef(false);
+  /** What the page shows and the version it came from: a reply or a row older than this is stale. */
+  const shown = useRef<{ match: PvpMatch | null; version: number }>({ match: null, version: -1 });
 
-  const adopt = useCallback((next: PvpMatch) => {
+  const adopt = useCallback((next: PvpMatch): boolean => {
+    // The server's own reply wins unless it is older than what is already shown.
+    if (next.version < shown.current.version) return false;
+    shown.current = { match: next, version: next.version };
     setOffset(next.now - Date.now());
     setMatch(next);
     if (next.finished) void fetchGameShared(api).catch(() => undefined);
+    return true;
   }, [api]);
+
+  /** Asks the server how the match stands: what a live row cannot say (the result, the question). */
+  const refresh = useCallback(() => {
+    api.pvpMatch(id).then(adopt, () => undefined);
+  }, [api, id, adopt]);
+
+  const live = match?.live === true && !match.finished;
+  const { liveMatch } = useApp();
+  useEffect(() => {
+    if (!live) return;
+    const stop = liveMatch(
+      id,
+      (row: LiveRow) => {
+        const current = shown.current.match;
+        if (current === null) return;
+        const merged = mergeLive(current, shown.current.version, row, current.side);
+        if (merged === null) return;
+        shown.current = { match: merged.view, version: merged.version };
+        setMatch(merged.view);
+        // The row says it is over, not how: the result, reward and words come from the server.
+        if (merged.view.finished && !current.finished) refresh();
+      },
+      (status) => setChannelUp(status === 'live'),
+    );
+    return () => {
+      stop();
+      setChannelUp(false);
+    };
+  }, [live, id, liveMatch, refresh]);
 
   useEffect(() => {
     let current = true;
@@ -164,8 +211,8 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
         // A missed heartbeat is retried on the next one.
       }
     },
-    1000,
-    match !== null && !match.finished,
+    channelUp && match?.mode !== 'rival' ? HUMAN_HEARTBEAT_MS : FAST_HEARTBEAT_MS,
+    match !== null && !(match.finished && match.result !== null),
   );
 
   useEffect(() => {
@@ -175,22 +222,27 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
 
   const choose = useCallback(
     async (choice: number) => {
-      if (match === null || match.question === null || sending) return;
+      if (match === null || match.question === null || sendingRef.current) return;
+      sendingRef.current = true;
       setSending(true);
+      setChosen(choice);
       try {
         const next = await api.pvpAnswer(id, match.question.index, choice);
         if (next.last !== null) {
           setFlash(next.last);
           setTimeout(() => setFlash(null), next.last.correct ? 450 : 900);
         }
-        adopt(next);
+        // A live row newer than this reply has already moved on: take the current view instead.
+        if (!adopt(next)) refresh();
       } catch (cause) {
         toasts.show({ message: errorText(cause, language) });
       } finally {
+        sendingRef.current = false;
         setSending(false);
+        setChosen(null);
       }
     },
-    [api, id, match, sending, adopt, toasts, language],
+    [api, id, match, adopt, refresh, toasts, language],
   );
 
   // Keys 1 to 4 answer, as the options are numbered.
@@ -208,6 +260,14 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted">
         <Spinner /> {pick(language, 'Loading the match…', 'Đang tải trận đấu…')}
+      </p>
+    );
+  }
+  // Over by a live row, with the result still to come from the server.
+  if (match.finished && match.result === null) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Spinner /> {pick(language, 'Counting up the result…', 'Đang tính kết quả…')}
       </p>
     );
   }
@@ -250,8 +310,15 @@ function Match({ id, language }: { id: string; language: UiLanguage }) {
                 key={`${match.question!.index}:${at}`}
                 type="button"
                 disabled={sending || locked}
-                onClick={() => void choose(at)}
-                className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-[0.9375rem] font-medium text-ink transition-colors hover:border-accent/60 active:bg-accent-soft disabled:opacity-50"
+                aria-pressed={chosen === at}
+                // Pressing answers at once; a click that follows a press (detail > 0) is the same gesture, and only the keyboard's (detail 0) answers here.
+                onPointerDown={(event) => {
+                  if (event.button === 0) void choose(at);
+                }}
+                onClick={(event) => {
+                  if (event.detail === 0) void choose(at);
+                }}
+                className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-[0.9375rem] font-medium text-ink transition-colors hover:border-accent/60 active:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent-soft disabled:opacity-50 disabled:aria-pressed:opacity-100"
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs text-faint max-sm:hidden">{at + 1}</span>
                 <span className="min-w-0 break-words">{option}</span>

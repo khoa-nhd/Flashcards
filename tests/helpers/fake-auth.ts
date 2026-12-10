@@ -49,6 +49,10 @@ export function createFakeAuth(accounts: FakeAccount[] = [], initial: AuthState 
       set({ status: 'signed_out' });
     }),
     sendPasswordReset: vi.fn<AuthClient['sendPasswordReset']>(async () => undefined),
+    subscribeMatch: vi.fn<AuthClient['subscribeMatch']>((_id, _onRow, onStatus) => {
+      onStatus('off');
+      return () => undefined;
+    }),
     setPassword: vi.fn<AuthClient['setPassword']>(async (password) => {
       if (!('user' in state)) throw new AuthFailure('unknown', 'That did not work. Try again in a moment.');
       const account = [...known.values()].find((item) => item.id === (state as { user: AuthUser }).user.id);

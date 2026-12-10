@@ -4,16 +4,16 @@
  * against sealed answers, own words are saved as practice, and a match ends
  * on time, on health or when given up.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryPvpStore } from '../../server/mock/mock-pvp.js';
-import { PvpService, unseal } from '../../server/pvp-service.js';
+import { PvpService, unseal, type PvpServiceOptions } from '../../server/pvp-service.js';
 import { PVP } from '../../shared/pvp.js';
 import type { VocabularyCatalog } from '../../server/vocabulary-catalog.js';
 import type { PracticeWrite } from '../../server/vocabulary-repository.js';
 
 const KEY = 'k'.repeat(64);
 
-function setup() {
+function setup(extra: Partial<PvpServiceOptions> = {}) {
   let clock = Date.parse('2026-10-31T05:00:00Z');
   const now = () => new Date(clock);
   const rewards: Array<{ kind: string; payload: Record<string, unknown> }> = [];
@@ -36,6 +36,7 @@ function setup() {
     leadingPet: async () => null,
     now,
     random: () => 0.5,
+    ...extra,
   });
   const advance = (ms: number) => {
     clock += ms;
@@ -127,6 +128,37 @@ describe('a match', () => {
     expect(practice.length).toBeLessThan(6);
     for (const write of practice) expect(write).toMatchObject({ mode: 'recognition', grading: 'auto', correct: true });
     expect(new Set(practice.map((write) => write.requestId)).size).toBe(practice.length);
+  });
+
+  it('answers before the practice record is saved', async () => {
+    const defer = vi.fn();
+    const { service, start, rightFor, advance } = setup({
+      repository: { recordPractice: () => new Promise(() => undefined) },
+      defer,
+    });
+    const id = await start();
+    advance(1500);
+    const right = await rightFor(id, 0);
+    const reply = await service.answer(id, 0, right.answer);
+    expect(reply.last?.correct).toBe(true);
+    expect(defer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the duel going when saving practice fails', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const deferred: Array<Promise<unknown>> = [];
+    const { service, start, rightFor, advance } = setup({
+      repository: { recordPractice: async () => Promise.reject(new Error('down')) },
+      defer: (work) => void deferred.push(work),
+    });
+    const id = await start();
+    advance(1500);
+    const right = await rightFor(id, 0);
+    const reply = await service.answer(id, 0, right.answer);
+    await Promise.all(deferred);
+    expect(reply.last?.correct).toBe(true);
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('Saving a duel answer as practice failed'));
+    errors.mockRestore();
   });
 
   it('lets the rival answer as time passes, and ends when time is up, rated and rewarded once', async () => {
