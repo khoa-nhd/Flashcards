@@ -53,6 +53,7 @@ A multi-user vocabulary web app for a Vietnamese learner of English, open to oth
 ## Active work
 - [study-revamp] plan 1/5 (dense reminders) pushed (a262501); owner still to set up pg_cron + run v23 — next: plan 2 PvP (Task 1 needs Supabase region), then plans 3–5 (`docs/superpowers/plans/2026-12-09-*`) — 2026-12-10
 - [pvp-realtime] branch `feat/pvp-realtime`: uncommitted edits in `server/pvp-service.ts`, `bootstrap.ts`, `package.json` (plan 2 Task 2?) — owner to confirm owner — 2026-12-10
+- [perceived-speed] plan 3 done on local branch `feat/perceived-speed` (8 commits, not pushed, not merged); 7 minors deferred; real-click check done in dev:mock — 2026-12-10
 
 ## Progress
 - Done: Supabase move (v1, 2026-10-10); undo, FSRS, analytics, goals, practice, collections; AI chat; FSRS-only (v15/16); game phases 1 to 5 (v17 to v21); loot chests (v22); dense reminders and pg_cron timer (v23); smaller first load.
